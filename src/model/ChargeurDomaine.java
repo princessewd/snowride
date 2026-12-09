@@ -6,51 +6,56 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-public class ChargeurDomaine {
-
-    private enum Section {
-        AUCUNE,
-        INTERSECTIONS,
-        LIAISONS
+public static Domaine chargerDomaine(String cheminFichier) throws IOException {
+    if (cheminFichier == null || cheminFichier.isBlank()) {
+        throw new IllegalArgumentException("Le chemin du fichier est invalide.");
     }
 
-    public static Domaine chargerDomaine(String cheminFichier) throws IOException {
-        Domaine domaine = new Domaine();
-        Section section = Section.AUCUNE;
+    Domaine domaine = new Domaine();
+    String section = "";
 
-        try (BufferedReader reader = Files.newBufferedReader(Path.of(cheminFichier), StandardCharsets.UTF_8)) {
-            String ligne;
-            int numLigne = 0;
+    Path path = Path.of(cheminFichier);
+    try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+        String ligne;
+        int numeroLigne = 0;
 
-            while ((ligne = reader.readLine()) != null) {
-                numLigne++;
-                String propre = ligne.trim();
+        while ((ligne = reader.readLine()) != null) {
+            numeroLigne++;
+            String ligneNettoyee = ligne.trim();
 
-                if (propre.isEmpty() || propre.startsWith("#")) {
-                    continue;
-                }
-                if (propre.equalsIgnoreCase("[INTERSECTIONS]")) {
-                    section = Section.INTERSECTIONS;
-                    continue;
-                }
-                if (propre.equalsIgnoreCase("[LIAISONS]")) {
-                    section = Section.LIAISONS;
-                    continue;
-                }
+            if (ligneNettoyee.isEmpty() || ligneNettoyee.startsWith("#")) {
+                continue;
+            }
 
-                String[] champs = propre.split("\\s*;\\s*", -1);
+            if (ligneNettoyee.equalsIgnoreCase("[INTERSECTIONS]")) {
+                section = "INTERSECTIONS";
+                continue;
+            }
 
-                if (section == Section.INTERSECTIONS) {
-                    domaine.ajouterIntersection(creerIntersection(champs, numLigne));
-                } else if (section == Section.LIAISONS) {
-                    domaine.ajouterLiaison(creerLiaison(champs, domaine, numLigne));
-                } else {
-                    throw new IllegalArgumentException("Ligne " + numLigne + " hors section : " + propre);
-                }
+            if (ligneNettoyee.equalsIgnoreCase("[LIAISONS]")) {
+                section = "LIAISONS";
+                continue;
+            }
+
+            String[] parties = ligneNettoyee.split("\\s*;\\s*", -1);
+
+            if ("INTERSECTIONS".equals(section)) {
+                Intersection intersection = parserIntersection(parties, numeroLigne);
+                domaine.ajouterIntersection(intersection);
+            } else if ("LIAISONS".equals(section)) {
+                Liaison liaison = parserLiaison(parties, domaine, numeroLigne);
+                domaine.ajouterLiaison(liaison);
+            } else {
+                throw new IllegalArgumentException(
+                    "Ligne " + numeroLigne + " hors section ([INTERSECTIONS] ou [LIAISONS]) : " + ligneNettoyee
+                );
             }
         }
-        return domaine;
     }
+
+    return domaine;
+}
+
 
     private static Intersection creerIntersection(String[] champs, int numLigne) {
         // Exemple attendu : id ; nom ; altitude ; zone ; services (séparés par virgule)
