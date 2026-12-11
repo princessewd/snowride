@@ -11,6 +11,9 @@ import java.util.Set;
 public class Criteres {
     private Utilisateur utilisateur;          // null : pas de contrainte de niveau
     private int dureeMax;                     // en minutes, <= 0 : pas de limite
+    private int dureeMin;                     // en minutes, <= 0 : pas de minimum
+    private int nbDescentesMin;               // <= 0 : pas de minimum
+    private int nbDescentesMax;               // <= 0 : pas de limite
     private int longueurMax;                  // en mètres, <= 0 : pas de limite
     private final Set<String> typesRemonteeExclus = new HashSet<>();
 
@@ -33,6 +36,9 @@ public class Criteres {
     public boolean respecteLimites(Trajet t) {
         if (t == null) return false;
         if (dureeMax > 0 && t.getDureeTotale() > dureeMax) return false;
+        if (dureeMin > 0 && t.getDureeTotale() < dureeMin) return false;
+        if (nbDescentesMin > 0 && t.getNbDescentes() < nbDescentesMin) return false;
+        if (nbDescentesMax > 0 && t.getNbDescentes() > nbDescentesMax) return false;
         if (longueurMax > 0 && t.getLongueurTotale() > longueurMax) return false;
         return true;
     }
@@ -42,6 +48,12 @@ public class Criteres {
     }
 
     public void setDureeMax(int dureeMax) { this.dureeMax = dureeMax; }
+    public void setDureeMin(int dureeMin) { this.dureeMin = dureeMin; }
+    public int getDureeMin() { return dureeMin; }
+    public void setNbDescentesMin(int nbDescentesMin) { this.nbDescentesMin = nbDescentesMin; }
+    public void setNbDescentesMax(int nbDescentesMax) { this.nbDescentesMax = nbDescentesMax; }
+    public int getNbDescentesMin() { return nbDescentesMin; }
+    public int getNbDescentesMax() { return nbDescentesMax; }
     public void setLongueurMax(int longueurMax) { this.longueurMax = longueurMax; }
 
     public Utilisateur getUtilisateur() { return utilisateur; }
