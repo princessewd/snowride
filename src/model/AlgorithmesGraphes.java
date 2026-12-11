@@ -300,4 +300,149 @@ public class AlgorithmesGraphes {
             chemin.removeLast();
         }
     }
+    
+    /*
+    BESOIN:
+    - Criteres : estCompatible(), respecteLimites(int, int, int), depasseLimitesMax(), calculerCout()
+    - Domaine : getIntersection(), getIntersections(), getLiaisons(), getLiaisonsSortantes()
+    - Trajet : ajouterEtape() (met à jour les totaux)
+     */
+
+    private static final int INFINI = 1000000000;
+    private static final int LIMITE_NOEUDS = 500000;
+
+    private List<Liaison> meilleurChemin;
+    private int meilleurCout;
+    private int nbNoeudsExplores;
+    private Criteres criteresEnCours;
+    private Intersection arriveeEnCours;
+    private Map<Integer, Integer> dureeRestante;
+    private Map<Integer, Integer> longueurRestante;
+
+    // --- Extension : recherche multicritères ---
+    /**
+     * Cherche le meilleur trajet simple (sans repasser deux fois par la même intersection)
+     * qui respecte toutes les limites des critères (durée, longueur, descentes, minimum et maximum).
+     * Le meilleur est celui de coût pondéré minimal (poids durée et longueur des critères).
+     * Retourne un trajet vide s'il n'existe aucune solution.
+     */
+    public Trajet rechercherTrajetMulticriteres(Domaine domaine, Intersection depart, Intersection arrivee, Criteres criteres) {
+        Trajet resultat = new Trajet(depart);
+        if (domaine == null || depart == null || arrivee == null || criteres == null || depart.equals(arrivee)) {
+            return resultat;
+        }
+        if (domaine.getIntersection(depart.getId()) == null || domaine.getIntersection(arrivee.getId()) == null) {
+            return resultat;
+        }
+
+        // distances minimales jusqu'à l'arrivée : elles servent de bornes pour couper les branches inutiles
+        dureeRestante = calculerDistancesVersArrivee(domaine, arrivee, criteres, true);
+        longueurRestante = calculerDistancesVersArrivee(domaine, arrivee, criteres, false);
+        if (dureeRestante.get(depart.getId()) >= INFINI) {
+            return resultat;
+        }
+
+        meilleurChemin = null;
+        meilleurCout = INFINI;
+        nbNoeudsExplores = 0;
+        criteresEnCours = criteres;
+        arriveeEnCours = arrivee;
+
+        explorerMulticriteres(domaine, depart, new HashSet<Integer>(), new ArrayList<Liaison>(), 0, 0, 0);
+
+        if (meilleurChemin != null) {
+            for (Liaison l : meilleurChemin) {
+                resultat.ajouterEtape(l);
+            }
+        }
+        return resultat;
+    }
+
+    // parcours en profondeur avec retour en arrière et coupes (séparation et évaluation)
+    private void explorerMulticriteres(Domaine domaine, Intersection courant, Set<Integer> visites,
+                                       List<Liaison> chemin, int duree, int longueur, int nbDescentes) {
+        if (nbNoeudsExplores >= LIMITE_NOEUDS) {
+            return;
+        }
+        nbNoeudsExplores++;
+
+        if (courant.getId() == arriveeEnCours.getId()) {
+            if (criteresEnCours.respecteLimites(duree, longueur, nbDescentes)) {
+                int cout = criteresEnCours.calculerCout(duree, longueur);
+                if (meilleurChemin == null || cout < meilleurCout) {
+                    meilleurCout = cout;
+                    meilleurChemin = new ArrayList<>(chemin);
+                }
+            }
+            return;
+        }
+
+        visites.add(courant.getId());
+        List<Liaison> sortantes = domaine.getLiaisonsSortantes(courant);
+        if (sortantes != null) {
+            for (Liaison l : sortantes) {
+                if (!l.estOuvert() || !criteresEnCours.estCompatible(l)) {
+                    continue;
+                }
+                Intersection suivant = l.getArrivee();
+                if (visites.contains(suivant.getId())) {
+                    continue;
+                }
+
+                int nouvelleDuree = duree + l.getDuree();
+                int nouvelleLongueur = longueur + l.getLongueur();
+                int nouvellesDescentes = nbDescentes;
+                if (l instanceof Piste) {
+                    nouvellesDescentes++;
+                }
+
+                int resteDuree = dureeRestante.get(suivant.getId());
+                int resteLongueur = longueurRestante.get(suivant.getId());
+                if (resteDuree >= INFINI || resteLongueur >= INFINI) {
+                    continue;
+                }
+                // minorants : le trajet final ne peut pas être meilleur que ces valeurs
+                int dureeMinorante = nouvelleDuree + resteDuree;
+                int longueurMinorante = nouvelleLongueur + resteLongueur;
+                if (criteresEnCours.depasseLimitesMax(dureeMinorante, longueurMinorante, nouvellesDescentes)) {
+                    continue;
+                }
+                if (meilleurChemin != null && criteresEnCours.calculerCout(dureeMinorante, longueurMinorante) >= meilleurCout) {
+                    continue;
+                }
+
+                chemin.add(l);
+                explorerMulticriteres(domaine, suivant, visites, chemin, nouvelleDuree, nouvelleLongueur, nouvellesDescentes);
+                chemin.remove(chemin.size() - 1);
+            }
+        }
+        visites.remove(courant.getId());
+    }
+
+    // plus petite durée (ou longueur) pour rejoindre l'arrivée depuis chaque intersection, en relâchant les liaisons tant que ça améliore
+    private Map<Integer, Integer> calculerDistancesVersArrivee(Domaine domaine, Intersection arrivee, Criteres criteres, boolean parDuree) {
+        Map<Integer, Integer> distances = new HashMap<>();
+        for (Intersection i : domaine.getIntersections()) {
+            distances.put(i.getId(), INFINI);
+        }
+        distances.put(arrivee.getId(), 0);
+
+        boolean amelioration = true;
+        while (amelioration) {
+            amelioration = false;
+            for (Liaison l : domaine.getLiaisons()) {
+                if (!l.estOuvert() || !criteres.estCompatible(l)) {
+                    continue;
+                }
+                int poids = parDuree ? l.getDuree() : l.getLongueur();
+                int distanceArrivee = distances.get(l.getArrivee().getId());
+                int idDepart = l.getDepart().getId();
+                if (distanceArrivee < INFINI && distanceArrivee + poids < distances.get(idDepart)) {
+                    distances.put(idDepart, distanceArrivee + poids);
+                    amelioration = true;
+                }
+            }
+        }
+        return distances;
+    }
 }
