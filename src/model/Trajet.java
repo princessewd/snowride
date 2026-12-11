@@ -6,16 +6,6 @@ import java.util.List;
 la liste ordonnée des liaisons empruntées et les totaux (durée, longueur, nombre de descentes),
 mis à jour par ajouterEtape()
 */
-
-/*
-BESOIN:
-- Liaison : getArrivee(), getDuree() (attente comprise pour une remontée), getLongueur(), getNom()
-- Piste : doit hériter de Liaison (une piste = +1 descente, une remontée = +0)
-- AlgorithmesGraphes : utilisera ajouterEtape(), retirerDerniereEtape() et copier()
- */
-
-
-
 public class Trajet {
     private Intersection depart;
     private Intersection arrivee;
@@ -54,7 +44,6 @@ public class Trajet {
 
     public boolean estVide() { return etapes.isEmpty(); }
 
-    /** Suite des intersections traversées, départ et arrivée compris. */
     public List<Intersection> getIntersections() {
         List<Intersection> res = new ArrayList<>();
         res.add(depart);
@@ -72,7 +61,10 @@ public class Trajet {
     @Override
     public String toString() {
         if (etapes.isEmpty()) return "Trajet vide";
-        return etapes.size() + " étape(s) | " + dureeTotale + " min, " + longueurTotale + " m, "
-                + nbDescentes + " descente(s)";
+        // I1 -R1-> I2 -R2-> I5 | 20 min, 3250 m, 0 descente(s)
+        StringBuilder sb = new StringBuilder(depart.getNom());
+        for (Liaison l : etapes)
+            sb.append(" -").append(l.getNom()).append("-> ").append(l.getArrivee().getNom());
+        return sb + " | " + dureeTotale + " min, " + longueurTotale + " m, " + nbDescentes + " descente(s)";
     }
 }

@@ -6,18 +6,9 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-/* représentation mémoire du domaine skiable. La classe stocke les intersections et les liaisons + fournit
-les sous-graphes G' (temps réel) et G'' (selon les critères)
+/* représentation mémoire du domaine skiable (le graphe G). La classe stocke les intersections et les liaisons
+(Map + liste d'adjacence) et fournit les sous-graphes G' (temps réel) et G'' (selon les critères), ainsi qu'une copie.
  */
-/*
- BESOIN:
-- Intersection : getId(), getServices(), getZone(), copier()
-- Liaison : getId(), getDepart(), getArrivee(), estOuvert(), copier(depart, arrivee)
-- Piste et Remontee : doivent hériter de Liaison ; Remontee : dupliquer(int nouvelId)
-- Criteres : estCompatible(Liaison)
-- ChargeurDomaine : appellera ajouterIntersection() puis ajouterLiaison()
- */
-
 
 public class Domaine {
     private String nom;
@@ -36,9 +27,13 @@ public class Domaine {
         if (i == null) throw new IllegalArgumentException("Intersection nulle");
         if (intersections.containsKey(i.getId()))
             throw new IllegalArgumentException("Intersection déjà présente : " + i.getId());
+        if (i.possedeService("STATION")) {
+            if (stationBase != null)
+                throw new IllegalArgumentException("Plusieurs sommets STATION : " + stationBase.getNom() + " et " + i.getNom());
+            stationBase = i;
+        }
         intersections.put(i.getId(), i);
         adjacence.put(i.getId(), new ArrayList<>());
-        if (stationBase == null && i.possedeService("STATION")) stationBase = i;
     }
 
     public void ajouterLiaison(Liaison l) {
@@ -57,7 +52,7 @@ public class Domaine {
 
     public Collection<Intersection> getIntersections() { return Collections.unmodifiableCollection(intersections.values()); }
     public Collection<Liaison> getLiaisons() { return Collections.unmodifiableCollection(liaisons.values()); }
-// unmodifiableCollection renvoie une vue en lecture seule, pour que personne ne puisse faire
+    // unmodifiableCollection renvoie une vue en lecture seule, pour que personne ne puisse faire
 // add/remove directement et casser la cohérence de la liste d'adjacence
     public List<Liaison> getLiaisonsSortantes(Intersection i) {
         if (i == null) return Collections.emptyList();
@@ -79,12 +74,10 @@ public class Domaine {
         return res;
     }
 
-    /** G' : copie du domaine ne gardant que les liaisons ouvertes. */
     public Domaine sousGrapheTempsReel() {
         return copierSi(null, true);
     }
 
-    /** G'' : copie du domaine ne gardant que les liaisons ouvertes et compatibles avec les critères. */
     public Domaine sousGrapheSelonCriteres(Criteres criteres) {
         return copierSi(criteres, true);
     }
@@ -100,12 +93,11 @@ public class Domaine {
             if (ouvertesSeulement && !l.estOuvert()) continue;
             if (criteres != null && !criteres.estCompatible(l)) continue;
             copie.ajouterLiaison(l.copier(copie.getIntersection(l.getDepart().getId()),
-                                          copie.getIntersection(l.getArrivee().getId())));
+                    copie.getIntersection(l.getArrivee().getId())));
         }
         return copie;
     }
 
-    /** Ajoute une remontée parallèle à celle d'identifiant idRemontee (capacité doublée sur l'axe). */
     public Remontee doublerRemontee(int idRemontee) {
         Liaison l = liaisons.get(idRemontee);
         if (!(l instanceof Remontee))
