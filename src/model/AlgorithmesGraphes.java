@@ -4,190 +4,57 @@ import java.util.*;
 
 public class AlgorithmesGraphes {
 
-    public List<Liaison> dijkstra(Domaine domaine, Intersection depart, Intersection arrivee) {
-        if (domaine == null || depart == null || arrivee == null) {
-            return new ArrayList<>();
-        }
-        if (depart.equals(arrivee)) {
-            return new ArrayList<>();
-        }
+    /** Critère minimisé par Dijkstra (livrable 3 : paramètre poid). */
+    public enum Poids { DUREE, LONGUEUR }
 
-        Collection<Intersection> sommets = domaine.getIntersections();
-        HashMap<Intersection, Double> dureeMin = new HashMap<>();
-        HashMap<Intersection, Boolean> marque = new HashMap<>();
-        HashMap<Intersection, Liaison> liaisonParents = new HashMap<>();
+    /** Entrée de la file de priorité. */
+    private static final class Etat implements Comparable<Etat> {
+        final Intersection sommet;
+        final double cout;
 
-        for (Intersection i : sommets) {
-            dureeMin.put(i, Double.POSITIVE_INFINITY);
-            marque.put(i, false);
+        Etat(Intersection sommet, double cout) {
+            this.sommet = sommet;
+            this.cout = cout;
         }
 
-        if (!dureeMin.containsKey(depart) || !dureeMin.containsKey(arrivee)) {
-            return new ArrayList<>();
+        @Override
+        public int compareTo(Etat autre) {
+            return Double.compare(this.cout, autre.cout);
         }
-
-        dureeMin.put(depart, 0.0);
-
-        while (true) {
-            Intersection u = null;
-
-            for (Intersection i : sommets) {
-                if (!marque.get(i) && (u == null || dureeMin.get(i) < dureeMin.get(u))) {
-                    u = i;
-                }
-            }
-
-            if (u == null || dureeMin.get(u) == Double.POSITIVE_INFINITY) {
-                break;
-            }
-
-            marque.put(u, true);
-            if (u.equals(arrivee)) {
-                break;
-            }
-
-            List<Liaison> sortantes = domaine.getLiaisonsSortantes(u);
-            if (sortantes == null) {
-                continue;
-            }
-
-            for (Liaison liaison : sortantes) {
-                if (!liaison.estOuvert()) {
-                    continue;
-                }
-                Intersection v = liaison.getArrivee();
-                if (v != null && !marque.get(v)) {
-                    double nouveau = dureeMin.get(u) + liaison.getDuree();
-                    if (nouveau < dureeMin.get(v)) {
-                        dureeMin.put(v, nouveau);
-                        liaisonParents.put(v, liaison);
-                    }
-                }
-            }
-        }
-
-        if (dureeMin.get(arrivee) == Double.POSITIVE_INFINITY) {
-            return new ArrayList<>();
-        }
-
-        ArrayList<Liaison> liaisonsEmpruntees = new ArrayList<>();
-        Intersection courant = arrivee;
-
-        while (!courant.equals(depart) && liaisonParents.containsKey(courant)) {
-            Liaison l = liaisonParents.get(courant);
-            liaisonsEmpruntees.add(l);
-            courant = l.getDepart();
-        }
-
-        if (!courant.equals(depart)) {
-            return new ArrayList<>();
-        }
-
-        Collections.reverse(liaisonsEmpruntees);
-        return liaisonsEmpruntees;
     }
 
-    public Set<Intersection> bfs(Domaine domaine, Intersection source) {
-        Set<Intersection> visites = new LinkedHashSet<>();
-        if (domaine == null || source == null || domaine.getIntersection(source.getId()) == null) {
-            return visites;
-        }
+    /** Résultat d'un Dijkstra : coût final et liaison d'arrivée de chaque sommet atteint. */
+    private static final class Resultat {
+        final Map<Intersection, Double> cout = new HashMap<>();
+        final Map<Intersection, Liaison> parent = new HashMap<>();
+    }
 
-        Queue<Intersection> file = new ArrayDeque<>();
-        visites.add(source);
-        file.add(source);
+    // ------------------------------------------------------------------
+    // Dijkstra (cœur commun)
+    // ------------------------------------------------------------------
+
+    /**
+     * Dijkstra avec file de priorité, O((S + L) log S).
+     * Si arrivee est null, calcule les plus courts chemins vers tous les sommets atteignables.
+     * Si criteres est non null, seules les liaisons compatibles sont utilisées.
+     */
+    private Resultat calculerPlusCourts(Domaine domaine, Intersection depart, Intersection arrivee,
+                                        Poids poid, Criteres criteres) {
+        Resultat r = new Resultat();
+        r.cout.put(depart, 0.0);
+
+        PriorityQueue<Etat> file = new PriorityQueue<>();
+        file.add(new Etat(depart, 0.0));
+        Set<Intersection> fixes = new HashSet<>();
 
         while (!file.isEmpty()) {
-            Intersection courant = file.poll();
-            List<Liaison> sortantes = domaine.getLiaisonsSortantes(courant);
-            if (sortantes == null) {
+            Etat etat = file.poll();
+            Intersection u = etat.sommet;
+
+            // Entrée obsolète : le sommet a déjà été fixé avec un coût plus petit.
+            if (!fixes.add(u)) {
                 continue;
             }
-
-            for (Liaison liaison : sortantes) {
-                if (!liaison.estOuvert()) {
-                    continue;
-                }
-                Intersection suivant = liaison.getArrivee();
-                if (suivant != null && !visites.contains(suivant)) {
-                    visites.add(suivant);
-                    file.add(suivant);
-                }
-            }
-        }
-
-        return visites;
-    }
-
-    public List<Intersection> dfs(Domaine domaine, Intersection source) {
-        List<Intersection> decouverts = new ArrayList<>();
-        if (domaine == null || source == null || domaine.getIntersection(source.getId()) == null) {
-            return decouverts;
-        }
-
-        Set<Integer> marques = new HashSet<>();
-        parcoursProfondeurRec(domaine, source, marques, decouverts);
-        return decouverts;
-    }
-
-    private void parcoursProfondeurRec(Domaine domaine, Intersection courant, Set<Integer> marques,
-                                       List<Intersection> decouverts) {
-        marques.add(courant.getId());
-        decouverts.add(courant);
-
-        List<Liaison> sortantes = domaine.getLiaisonsSortantes(courant);
-        if (sortantes == null) {
-            return;
-        }
-
-        for (Liaison liaison : sortantes) {
-            if (!liaison.estOuvert()) {
-                continue;
-            }
-            Intersection suivant = liaison.getArrivee();
-            if (suivant != null && !marques.contains(suivant.getId())) {
-                parcoursProfondeurRec(domaine, suivant, marques, decouverts);
-            }
-        }
-    }
-
-    public Trajet rechercherTrajet(Domaine domaine, Intersection depart, Intersection arrivee, Criteres criteres) {
-        Trajet trajet = new Trajet(depart);
-
-        if (domaine == null || depart == null || arrivee == null || depart.equals(arrivee)) {
-            return trajet;
-        }
-
-        Collection<Intersection> sommets = domaine.getIntersections();
-        Map<Intersection, Double> dureeMin = new HashMap<>();
-        Map<Intersection, Boolean> marque = new HashMap<>();
-        Map<Intersection, Liaison> liaisonParents = new HashMap<>();
-
-        for (Intersection i : sommets) {
-            dureeMin.put(i, Double.POSITIVE_INFINITY);
-            marque.put(i, false);
-        }
-
-        if (!dureeMin.containsKey(depart) || !dureeMin.containsKey(arrivee)) {
-            return trajet;
-        }
-
-        dureeMin.put(depart, 0.0);
-
-        while (true) {
-            Intersection u = null;
-
-            for (Intersection i : sommets) {
-                if (!marque.get(i) && (u == null || dureeMin.get(i) < dureeMin.get(u))) {
-                    u = i;
-                }
-            }
-
-            if (u == null || dureeMin.get(u) == Double.POSITIVE_INFINITY) {
-                break;
-            }
-
-            marque.put(u, true);
             if (u.equals(arrivee)) {
                 break;
             }
@@ -204,127 +71,233 @@ public class AlgorithmesGraphes {
                 if (criteres != null && !criteres.estCompatible(liaison)) {
                     continue;
                 }
-
                 Intersection v = liaison.getArrivee();
-                if (v != null && !marque.get(v)) {
-                    double nouvelleDuree = dureeMin.get(u) + liaison.getDuree();
-                    if (nouvelleDuree < dureeMin.get(v)) {
-                        dureeMin.put(v, nouvelleDuree);
-                        liaisonParents.put(v, liaison);
-                    }
+                if (v == null || fixes.contains(v)) {
+                    continue;
+                }
+
+                double nouveau = etat.cout + poids(liaison, poid);
+                Double actuel = r.cout.get(v);
+                if (actuel == null || nouveau < actuel) {
+                    r.cout.put(v, nouveau);
+                    r.parent.put(v, liaison);
+                    file.add(new Etat(v, nouveau));
                 }
             }
         }
+        return r;
+    }
 
-        if (dureeMin.get(arrivee) == Double.POSITIVE_INFINITY) {
-            return trajet;
+    private double poids(Liaison liaison, Poids poid) {
+        return poid == Poids.LONGUEUR ? liaison.getLongueur() : liaison.getDuree();
+    }
+
+    /** Reconstruit la liste des liaisons depuis le départ jusqu'à l'arrivée, vide si inatteignable. */
+    private List<Liaison> reconstruire(Resultat r, Intersection depart, Intersection arrivee) {
+        List<Liaison> chemin = new ArrayList<>();
+        if (!r.cout.containsKey(arrivee)) {
+            return chemin;
         }
-
-        LinkedList<Liaison> chemin = new LinkedList<>();
         Intersection courant = arrivee;
-
-        while (!courant.equals(depart) && liaisonParents.containsKey(courant)) {
-            Liaison l = liaisonParents.get(courant);
-            chemin.addFirst(l);
+        while (!courant.equals(depart)) {
+            Liaison l = r.parent.get(courant);
+            if (l == null) {
+                return new ArrayList<>();
+            }
+            chemin.add(l);
             courant = l.getDepart();
         }
+        Collections.reverse(chemin);
+        return chemin;
+    }
 
-        if (!courant.equals(depart)) {
-            return trajet;
+    private boolean invalide(Domaine domaine, Intersection a, Intersection b) {
+        return domaine == null || a == null || b == null || a.equals(b);
+    }
+
+    // ------------------------------------------------------------------
+    // Dijkstra et recherche d'itinéraire
+    // ------------------------------------------------------------------
+
+    /** Itinéraire le plus court selon le critère choisi (durée ou longueur), sans critères usager. */
+    public List<Liaison> dijkstra(Domaine domaine, Intersection depart, Intersection arrivee, Poids poid) {
+        if (invalide(domaine, depart, arrivee)) {
+            return new ArrayList<>();
+        }
+        Resultat r = calculerPlusCourts(domaine, depart, arrivee, poid, null);
+        return reconstruire(r, depart, arrivee);
+    }
+
+    /**
+     * Itinéraire le plus rapide respectant les critères de l'usager.
+     * Les liaisons incompatibles sont exclues avant Dijkstra ; les limites (durée, longueur,
+     * descentes) sont vérifiées sur le chemin trouvé.
+     * Limite connue : si le chemin le plus court viole une limite, aucun autre chemin n'est recherché.
+     */
+    public Trajet rechercherTrajet(Domaine domaine, Intersection depart, Intersection arrivee, Criteres criteres) {
+        Trajet vide = new Trajet(depart);
+        if (invalide(domaine, depart, arrivee)) {
+            return vide;
         }
 
-        for (Liaison l : chemin) {
+        Resultat r = calculerPlusCourts(domaine, depart, arrivee, Poids.DUREE, criteres);
+        List<Liaison> liaisons = reconstruire(r, depart, arrivee);
+        if (liaisons.isEmpty()) {
+            return vide;
+        }
+
+        Trajet trajet = new Trajet(depart);
+        for (Liaison l : liaisons) {
             trajet.ajouterEtape(l);
         }
-
         if (criteres != null && !criteres.respecteLimites(trajet)) {
-            return new Trajet(depart);
+            return vide;
         }
-
         return trajet;
     }
 
-    //Trouve les intersections atteignables depuis depart qui proposent le service demandé, puis les classe par durée minimale croissante depuis depart.
-    
+    /** Services les plus proches, triés par durée croissante depuis le départ. Un seul Dijkstra. */
     public List<Intersection> classerServicesParProximite(Domaine domaine, Intersection depart, String service) {
         if (domaine == null || depart == null || service == null || service.trim().isEmpty()) {
             return new ArrayList<>();
         }
+        String recherche = service.trim();
 
-        String serviceRecherche = service.trim();
-        Map<Intersection, Double> dureeDepuisDepart = calculerDureesDepuisDepart(domaine, depart);
+        // arrivee == null : le calcul va jusqu'au bout, donc tous les coûts sont définitifs.
+        Resultat r = calculerPlusCourts(domaine, depart, null, Poids.DUREE, null);
 
         List<Intersection> resultats = new ArrayList<>();
-        for (Intersection inter : domaine.getIntersections()) {
-            if (dureeDepuisDepart.containsKey(inter) && inter.possedeService(serviceRecherche)) {
-                resultats.add(inter);
+        for (Intersection i : r.cout.keySet()) {
+            if (i.possedeService(recherche)) {
+                resultats.add(i);
             }
         }
-
-        resultats.sort(Comparator.comparingDouble(dureeDepuisDepart::get));
+        resultats.sort(Comparator.comparingDouble(r.cout::get));
         return resultats;
     }
 
-    private Map<Intersection, Double> calculerDureesDepuisDepart(Domaine domaine, Intersection depart) {
-        Collection<Intersection> sommets = domaine.getIntersections();
-        HashMap<Intersection, Double> dureeMin = new HashMap<>();
-        HashMap<Intersection, Boolean> marque = new HashMap<>();
+    // ------------------------------------------------------------------
+    // BFS
+    // ------------------------------------------------------------------
 
-        for (Intersection i : sommets) {
-            dureeMin.put(i, Double.POSITIVE_INFINITY);
-            marque.put(i, false);
+    /** Distance en nombre de liaisons depuis la source, pour chaque sommet atteignable. */
+    public Map<Intersection, Integer> bfsDistances(Domaine domaine, Intersection source) {
+        Map<Intersection, Integer> distances = new LinkedHashMap<>();
+        if (domaine == null || source == null || domaine.getIntersection(source.getId()) == null) {
+            return distances;
         }
 
-        if (!dureeMin.containsKey(depart)) {
-            return new HashMap<>();
-        }
+        Deque<Intersection> file = new ArrayDeque<>();
+        distances.put(source, 0);
+        file.add(source);
 
-        dureeMin.put(depart, 0.0);
-
-        while (true) {
-            Intersection u = null;
-            for (Intersection i : sommets) {
-                if (!marque.get(i) && (u == null || dureeMin.get(i) < dureeMin.get(u))) {
-                    u = i;
-                }
-            }
-
-            if (u == null || dureeMin.get(u) == Double.POSITIVE_INFINITY) {
-                break;
-            }
-
-            marque.put(u, true);
-
+        while (!file.isEmpty()) {
+            Intersection u = file.poll();
             List<Liaison> sortantes = domaine.getLiaisonsSortantes(u);
             if (sortantes == null) {
                 continue;
             }
-
             for (Liaison liaison : sortantes) {
                 if (!liaison.estOuvert()) {
                     continue;
                 }
                 Intersection v = liaison.getArrivee();
-                if (v != null && !marque.get(v)) {
-                    double nouvelleDuree = dureeMin.get(u) + liaison.getDuree();
-                    if (nouveauCoutValide(dureeMin.get(u), liaison.getDuree(), dureeMin.get(v))) {
-                        dureeMin.put(v, nouvelleDuree);
-                    }
+                if (v != null && !distances.containsKey(v)) {
+                    distances.put(v, distances.get(u) + 1);
+                    file.add(v);
                 }
             }
         }
-
-        Map<Intersection, Double> dureesAtteignables = new HashMap<>();
-        for (Map.Entry<Intersection, Double> entry : dureeMin.entrySet()) {
-            if (entry.getValue() < Double.POSITIVE_INFINITY) {
-                dureesAtteignables.put(entry.getKey(), entry.getValue());
-            }
-        }
-
-        return dureesAtteignables;
+        return distances;
     }
 
-    private boolean nouveauCoutValide(double dureeCourante, double dureeLiaison, double dureeActuelleVoisin) {
-        return (dureeCourante + dureeLiaison) < dureeActuelleVoisin;
+    /** Sommets atteignables depuis la source (utilisé pour les fermetures). */
+    public Set<Intersection> bfs(Domaine domaine, Intersection source) {
+        return new LinkedHashSet<>(bfsDistances(domaine, source).keySet());
+    }
+
+    // ------------------------------------------------------------------
+    // DFS
+    // ------------------------------------------------------------------
+
+    /** Exploration en profondeur récursive simple, O(S + L). */
+    public List<Intersection> dfs(Domaine domaine, Intersection source) {
+        List<Intersection> decouverts = new ArrayList<>();
+        if (domaine == null || source == null || domaine.getIntersection(source.getId()) == null) {
+            return decouverts;
+        }
+        parcoursProfondeurRec(domaine, source, new HashSet<>(), decouverts);
+        return decouverts;
+    }
+
+    private void parcoursProfondeurRec(Domaine domaine, Intersection courant, Set<Integer> marques,
+                                       List<Intersection> decouverts) {
+        marques.add(courant.getId());
+        decouverts.add(courant);
+
+        List<Liaison> sortantes = domaine.getLiaisonsSortantes(courant);
+        if (sortantes == null) {
+            return;
+        }
+        for (Liaison liaison : sortantes) {
+            if (!liaison.estOuvert()) {
+                continue;
+            }
+            Intersection suivant = liaison.getArrivee();
+            if (suivant != null && !marques.contains(suivant.getId())) {
+                parcoursProfondeurRec(domaine, suivant, marques, decouverts);
+            }
+        }
+    }
+
+    /**
+     * Parcours de glisse : DFS récursif avec retour en arrière, sans marquage des sommets
+     * (un parcours peut repasser par la même intersection).
+     * Un trajet est retenu quand il revient au départ et respecte les critères.
+     * profondeurMax (nombre maximal de liaisons) garantit la fin de la recherche.
+     */
+    public List<Trajet> rechercherParcoursGlisse(Domaine domaine, Intersection depart,
+                                                 Criteres criteres, int profondeurMax) {
+        List<Trajet> resultats = new ArrayList<>();
+        if (domaine == null || depart == null || criteres == null || profondeurMax <= 0) {
+            return resultats;
+        }
+        explorerGlisse(domaine, depart, depart, new ArrayDeque<>(), criteres, profondeurMax, resultats);
+        return resultats;
+    }
+
+    private void explorerGlisse(Domaine domaine, Intersection depart, Intersection courant,
+                                Deque<Liaison> chemin, Criteres criteres, int profondeurMax,
+                                List<Trajet> resultats) {
+        if (chemin.size() >= profondeurMax) {
+            return;
+        }
+        List<Liaison> sortantes = domaine.getLiaisonsSortantes(courant);
+        if (sortantes == null) {
+            return;
+        }
+        for (Liaison liaison : sortantes) {
+            if (!liaison.estOuvert() || !criteres.estCompatible(liaison)) {
+                continue;
+            }
+            Intersection suivant = liaison.getArrivee();
+            if (suivant == null) {
+                continue;
+            }
+
+            chemin.addLast(liaison);
+            if (suivant.equals(depart)) {
+                Trajet trajet = new Trajet(depart);
+                for (Liaison l : chemin) {
+                    trajet.ajouterEtape(l);
+                }
+                if (criteres.respecteLimites(trajet)) {
+                    resultats.add(trajet);
+                }
+            } else {
+                explorerGlisse(domaine, depart, suivant, chemin, criteres, profondeurMax, resultats);
+            }
+            chemin.removeLast();
+        }
     }
 }

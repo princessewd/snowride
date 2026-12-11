@@ -1,124 +1,186 @@
+package model;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
-public static Domaine chargerDomaine(String cheminFichier) throws IOException {
-    if (cheminFichier == null || cheminFichier.isBlank()) {
-        throw new IllegalArgumentException("Le chemin du fichier est invalide.");
+/* Charge un domaine depuis un fichier texte au format :
+
+   #id;service                                   <- ligne de commentaire = noms des colonnes
+   INTERSECTIONS;6                               <- section ; nombre de lignes attendues
+   I1;STATION,RESTAURANT
+   ...
+   #nom;depart;arrivee;type;ouverte;etat;duree;longueur;attente;capacite;accessibilite
+   REMONTEES;4
+   ...
+   #nom;depart;arrivee;niveau;ouverte;duree;longueur;qualiteNeige
+   PISTES;7
+   ...
+
+ Les colonnes sont retrouvées par leur nom (ligne # qui précède la section), ce qui permet
+ d'accepter des colonnes en plus ou dans un autre ordre selon les fichiers.
+ Les intersections "I12" reçoivent l'identifiant 12. Les liaisons reçoivent un identifiant
+ unique 1, 2, 3... dans l'ordre du fichier.
+ */
+public class ChargeurDomaine {
+
+    private ChargeurDomaine() { }
+
+    public static Domaine chargerDomaine(String cheminFichier) throws IOException {
+        if (cheminFichier == null || cheminFichier.isBlank()) {
+            throw new IllegalArgumentException("Le chemin du fichier est invalide.");
+        }
+
+        Path path = Path.of(cheminFichier);
+        String nomFichier = path.getFileName().toString();
+        String nomDomaine = nomFichier.contains(".") ? nomFichier.substring(0, nomFichier.lastIndexOf('.')) : nomFichier;
+        Domaine domaine = new Domaine(nomDomaine, cheminFichier);
+
+        String section = "";
+        int attendues = 0;
+        int lues = 0;
+        Map<String, Integer> colonnes = new HashMap<>();
+        Map<String, Integer> colonnesSection = new HashMap<>();
+        int prochainIdLiaison = 1;
+
+        try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+            String ligne;
+            int numeroLigne = 0;
+
+            while ((ligne = reader.readLine()) != null) {
+                numeroLigne++;
+                String l = ligne.replace("﻿", "").trim();
+                if (l.isEmpty()) continue;
+
+                if (l.startsWith("#")) {
+                    colonnes = lireEntete(l.substring(1));
+                    continue;
+                }
+
+                String[] champs = l.split("\\s*;\\s*", -1);
+
+                // Début d'une section : "INTERSECTIONS;6", "REMONTEES;4", "PISTES;7"
+                String motCle = champs[0].toUpperCase();
+                if (motCle.equals("INTERSECTIONS") || motCle.equals("REMONTEES") || motCle.equals("PISTES")) {
+                    verifierNombre(section, attendues, lues);
+                    section = motCle;
+                    attendues = (champs.length > 1 && !champs[1].isEmpty()) ? Integer.parseInt(champs[1]) : -1;
+                    lues = 0;
+                    colonnesSection = colonnes;
+                    continue;
+                }
+
+                switch (section) {
+                    case "INTERSECTIONS":
+                        domaine.ajouterIntersection(creerIntersection(champs, numeroLigne));
+                        break;
+                    case "REMONTEES":
+                    case "PISTES":
+                        domaine.ajouterLiaison(creerLiaison(section, champs, colonnesSection, domaine,
+                                prochainIdLiaison++, numeroLigne));
+                        break;
+                    default:
+                        throw new IllegalArgumentException("Ligne " + numeroLigne
+                                + " hors section (INTERSECTIONS, REMONTEES ou PISTES) : " + l);
+                }
+                lues++;
+            }
+        }
+        verifierNombre(section, attendues, lues);
+        return domaine;
     }
 
-    Domaine domaine = new Domaine();
-    String section = "";
+    private static Map<String, Integer> lireEntete(String entete) {
+        Map<String, Integer> res = new HashMap<>();
+        String[] noms = entete.split("\\s*;\\s*");
+        for (int k = 0; k < noms.length; k++) res.put(noms[k].trim().toLowerCase(), k);
+        return res;
+    }
 
-    Path path = Path.of(cheminFichier);
-    try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
-        String ligne;
-        int numeroLigne = 0;
-
-        while ((ligne = reader.readLine()) != null) {
-            numeroLigne++;
-            String ligneNettoyee = ligne.trim();
-
-            if (ligneNettoyee.isEmpty() || ligneNettoyee.startsWith("#")) {
-                continue;
-            }
-
-            if (ligneNettoyee.equalsIgnoreCase("[INTERSECTIONS]")) {
-                section = "INTERSECTIONS";
-                continue;
-            }
-
-            if (ligneNettoyee.equalsIgnoreCase("[LIAISONS]")) {
-                section = "LIAISONS";
-                continue;
-            }
-
-            String[] parties = ligneNettoyee.split("\\s*;\\s*", -1);
-
-            if ("INTERSECTIONS".equals(section)) {
-                Intersection intersection = parserIntersection(parties, numeroLigne);
-                domaine.ajouterIntersection(intersection);
-            } else if ("LIAISONS".equals(section)) {
-                Liaison liaison = parserLiaison(parties, domaine, numeroLigne);
-                domaine.ajouterLiaison(liaison);
-            } else {
-                throw new IllegalArgumentException(
-                    "Ligne " + numeroLigne + " hors section ([INTERSECTIONS] ou [LIAISONS]) : " + ligneNettoyee
-                );
-            }
+    private static void verifierNombre(String section, int attendues, int lues) {
+        if (!section.isEmpty() && attendues >= 0 && attendues != lues) {
+            throw new IllegalArgumentException("Section " + section + " : " + attendues
+                    + " lignes annoncées mais " + lues + " lues");
         }
     }
 
-    return domaine;
-}
-
+    /** "I12" -> 12 */
+    static int idIntersection(String code, int numLigne) {
+        String chiffres = code.replaceAll("\\D", "");
+        if (chiffres.isEmpty())
+            throw new IllegalArgumentException("Identifiant d'intersection invalide ligne " + numLigne + " : " + code);
+        return Integer.parseInt(chiffres);
+    }
 
     private static Intersection creerIntersection(String[] champs, int numLigne) {
-        // Exemple attendu : id ; nom ; altitude ; zone ; services (séparés par virgule)
-        if (champs.length < 4) {
-            throw new IllegalArgumentException("Intersection invalide ligne " + numLigne);
-        }
-
-        int id = Integer.parseInt(champs[0]);
-        String nom = champs[1];
-        int altitude = Integer.parseInt(champs[2]);
-        String zone = champs[3];
+        // id ; services (séparés par des virgules, "AUCUN" s'il n'y en a pas)
+        String code = champs[0];
+        int id = idIntersection(code, numLigne);
 
         List<String> services = new ArrayList<>();
-        if (champs.length >= 5 && !champs[4].isBlank()) {
-            for (String s : champs[4].split("\\s*,\\s*")) {
-                if (!s.isBlank()) {
-                    services.add(s);
-                }
+        for (int k = 1; k < champs.length; k++) {           // tolère des services répartis sur plusieurs colonnes
+            for (String s : champs[k].split("\\s*,\\s*")) {
+                if (!s.isBlank() && !s.equalsIgnoreCase("AUCUN")) services.add(s.trim());
             }
         }
-
-        return new Intersection(id, nom, altitude, zone, services);
+        return new Intersection(id, code, 0, "", services);
     }
 
-    private static Liaison creerLiaison(String[] champs, Domaine domaine, int numLigne) {
-        // Exemple attendu : CATEGORIE ; id ; nom ; duree ; longueur ; ouvert ; idDepart ; idArrivee ; ...
-        if (champs.length < 8) {
-            throw new IllegalArgumentException("Liaison invalide ligne " + numLigne);
-        }
-
-        String typeObjet = champs[0].toUpperCase();
-        int id = Integer.parseInt(champs[1]);
-        String nom = champs[2];
-        int duree = Integer.parseInt(champs[3]);
-        int longueur = Integer.parseInt(champs[4]);
-        boolean ouvert = Boolean.parseBoolean(champs[5]);
-
-        int idDepart = Integer.parseInt(champs[6]);
-        int idArrivee = Integer.parseInt(champs[7]);
-
-        Intersection depart = domaine.getIntersection(idDepart);
-        Intersection arrivee = domaine.getIntersection(idArrivee);
-
+    private static Liaison creerLiaison(String section, String[] champs, Map<String, Integer> col,
+                                        Domaine domaine, int id, int numLigne) {
+        String nom = champ(champs, col, "nom", numLigne);
+        Intersection depart = domaine.getIntersection(idIntersection(champ(champs, col, "depart", numLigne), numLigne));
+        Intersection arrivee = domaine.getIntersection(idIntersection(champ(champs, col, "arrivee", numLigne), numLigne));
         if (depart == null || arrivee == null) {
-            throw new IllegalArgumentException("Sommet introuvable ligne " + numLigne);
+            throw new IllegalArgumentException("Intersection introuvable ligne " + numLigne);
         }
+        boolean ouvert = Boolean.parseBoolean(champ(champs, col, "ouverte", numLigne));
+        int duree = entier(champs, col, "duree", numLigne);
+        int longueur = entier(champs, col, "longueur", numLigne);
 
-        rswitch (typeObjet) {
-          case "PISTE":
-            String niveau = (champs.length > 8) ? champs[8] : "";
-            String qualiteNeige = (champs.length > 9) ? champs[9] : "";
-            return new Piste(id, nom, duree, longueur, ouvert, depart, arrivee, niveau, qualiteNeige);
-
-          case "REMONTEE":
-            String type = (champs.length > 8) ? champs[8] : "";
-            String etat = (champs.length > 9) ? champs[9] : "";
-            int capacite = (champs.length > 10) ? Integer.parseInt(champs[10]) : 0;
-            int dureeAttente = (champs.length > 11) ? Integer.parseInt(champs[11]) : 0;
-            String accessibilite = (champs.length > 12) ? champs[12] : "";
-            return new Remontee(id, nom, duree, longueur, ouvert, depart, arrivee, type, etat, capacite, dureeAttente, accessibilite);
-
-          default:
-            throw new IllegalArgumentException("Type de liaison inconnu ligne " + numLigne + " : " + typeObjet);
+        if (section.equals("PISTES")) {
+            return new Piste(id, nom, duree, longueur, ouvert, depart, arrivee,
+                    champ(champs, col, "niveau", numLigne).toUpperCase(),
+                    champOptionnel(champs, col, "qualiteneige"));
         }
+        return new Remontee(id, nom, duree, longueur, ouvert, depart, arrivee,
+                champ(champs, col, "type", numLigne).toUpperCase(),
+                champOptionnel(champs, col, "etat"),
+                entierOptionnel(champs, col, "capacite"),
+                entierOptionnel(champs, col, "attente"),
+                champOptionnel(champs, col, "accessibilite"));
+    }
+
+    private static String champ(String[] champs, Map<String, Integer> col, String nom, int numLigne) {
+        Integer k = col.get(nom.toLowerCase());
+        if (k == null) throw new IllegalArgumentException("Colonne '" + nom + "' absente de l'en-tête (ligne " + numLigne + ")");
+        if (k >= champs.length || champs[k].isEmpty())
+            throw new IllegalArgumentException("Champ '" + nom + "' manquant ligne " + numLigne);
+        return champs[k];
+    }
+
+    private static String champOptionnel(String[] champs, Map<String, Integer> col, String nom) {
+        Integer k = col.get(nom.toLowerCase());
+        return (k == null || k >= champs.length) ? "" : champs[k];
+    }
+
+    private static int entier(String[] champs, Map<String, Integer> col, String nom, int numLigne) {
+        String v = champ(champs, col, nom, numLigne);
+        try {
+            return Integer.parseInt(v);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Champ '" + nom + "' non numérique ligne " + numLigne + " : " + v);
+        }
+    }
+
+    private static int entierOptionnel(String[] champs, Map<String, Integer> col, String nom) {
+        String v = champOptionnel(champs, col, nom);
+        return v.isEmpty() ? 0 : Integer.parseInt(v);
     }
 }

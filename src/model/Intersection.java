@@ -1,3 +1,5 @@
+package model;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -50,5 +52,28 @@ public class Intersection {
 
     public List<String> getServices() {
         return services;
+    }
+
+    public Intersection copier() {
+        return new Intersection(id, nom, altitude, zone, services);
+    }
+
+    // Deux intersections sont identiques si elles ont le même identifiant (utile pour comparer
+    // une intersection du domaine complet avec sa copie dans un sous-graphe).
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Intersection)) return false;
+        return id == ((Intersection) o).id;
+    }
+
+    @Override
+    public int hashCode() {
+        return Integer.hashCode(id);
+    }
+
+    @Override
+    public String toString() {
+        return nom;
     }
 }

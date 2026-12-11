@@ -34,7 +34,8 @@ public class EtudeFermeture {
         if (liaisonsFermees.isEmpty())
             throw new IllegalArgumentException("Aucune liaison à fermer");
 
-        Set<Integer> ids = new HashSet<>();//
+        Set<Integer> ids = new HashSet<>();
+        for (Liaison l : liaisonsFermees) ids.add(l.getId());
 
 
         Set<Integer> aucune = new HashSet<>();
@@ -57,8 +58,24 @@ public class EtudeFermeture {
     }
 
 
+    /* BFS depuis la station de base sur les liaisons ouvertes non ignorées.
+       inverse = false : intersections accessibles depuis la station.
+       inverse = true  : intersections depuis lesquelles on peut revenir à la station. */
     private Set<Intersection> parcours(Domaine domaine, Set<Integer> ignorees, boolean inverse) {
-
+        Set<Intersection> visites = new LinkedHashSet<>();
+        java.util.ArrayDeque<Intersection> file = new java.util.ArrayDeque<>();
+        visites.add(domaine.getStationBase());
+        file.add(domaine.getStationBase());
+        while (!file.isEmpty()) {
+            Intersection courant = file.poll();
+            for (Liaison l : domaine.getLiaisons()) {
+                if (!l.estOuvert() || ignorees.contains(l.getId())) continue;
+                Intersection origine = inverse ? l.getArrivee() : l.getDepart();
+                Intersection cible = inverse ? l.getDepart() : l.getArrivee();
+                if (origine.equals(courant) && visites.add(cible)) file.add(cible);
+            }
+        }
+        return visites;
     }
 
     public boolean estCritique() { return !intersectionsIsolees.isEmpty() || !perteRetour.isEmpty(); }

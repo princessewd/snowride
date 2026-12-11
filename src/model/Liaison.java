@@ -1,3 +1,5 @@
+package model;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -47,5 +49,17 @@ public abstract class Liaison {
 
     public Intersection getArrivee() {
         return arrivee;
+    }
+
+    public int getId() {
+        return id;
+    }
+
+    /** Copie de la liaison rattachée à d'autres intersections (utilisée pour construire les sous-graphes). */
+    public abstract Liaison copier(Intersection nouveauDepart, Intersection nouvelleArrivee);
+
+    @Override
+    public String toString() {
+        return nom + " (" + depart.getNom() + " -> " + arrivee.getNom() + ", " + getDuree() + " min)";
     }
 }

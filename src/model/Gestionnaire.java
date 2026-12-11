@@ -16,11 +16,12 @@ public class Gestionnaire {
 
     public void ouvrirLiaison(Domaine domaine, int idLiaison) {
         Liaison l = trouver(domaine, idLiaison);
-
+        l.setOuvert(true);
     }
 
     public void fermerLiaison(Domaine domaine, int idLiaison) {
         Liaison l = trouver(domaine, idLiaison);
+        l.setOuvert(false);
     }
 
     public EtudeFermeture etudierFermeture(Domaine domaine, List<Liaison> liaisonsFermees) {

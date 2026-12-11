@@ -1,3 +1,5 @@
+package model;
+
 public class Remontee extends Liaison {
     private String type;
     private String etat;
@@ -12,6 +14,28 @@ public class Remontee extends Liaison {
         this.capacite = capacite;
         this.dureeAttente = dureeAttente;
         this.accessibilite = accessibilite;
+    }
+
+    /** Durée réelle d'utilisation : temps de montée + temps d'attente. */
+    @Override
+    public int getDuree() {
+        return duree + dureeAttente;
+    }
+
+    @Override
+    public Remontee copier(Intersection nouveauDepart, Intersection nouvelleArrivee) {
+        return new Remontee(id, nom, duree, longueur, ouvert, nouveauDepart, nouvelleArrivee,
+                type, etat, capacite, dureeAttente, accessibilite);
+    }
+
+    /** Remontée parallèle identique (même axe), avec un nouvel identifiant. */
+    public Remontee dupliquer(int nouvelId) {
+        return new Remontee(nouvelId, nom + " (bis)", duree, longueur, ouvert, depart, arrivee,
+                type, etat, capacite, dureeAttente, accessibilite);
+    }
+
+    public String getType() {
+        return type;
     }
 
     public void augmenterCapacite(int ajout) {

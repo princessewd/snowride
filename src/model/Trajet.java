@@ -31,11 +31,19 @@ public class Trajet {
 
     public void ajouterEtape(Liaison l) {
         etapes.add(l);
+        dureeTotale += l.getDuree();
+        longueurTotale += l.getLongueur();
+        if (l instanceof Piste) nbDescentes++;
+        arrivee = l.getArrivee();
     }
 
     public void retirerDerniereEtape() {
         if (etapes.isEmpty()) return;
         Liaison l = etapes.remove(etapes.size() - 1);
+        dureeTotale -= l.getDuree();
+        longueurTotale -= l.getLongueur();
+        if (l instanceof Piste) nbDescentes--;
+        arrivee = etapes.isEmpty() ? depart : etapes.get(etapes.size() - 1).getArrivee();
     }
 
     public Trajet copier() {
@@ -46,7 +54,12 @@ public class Trajet {
 
     public boolean estVide() { return etapes.isEmpty(); }
 
+    /** Suite des intersections traversées, départ et arrivée compris. */
     public List<Intersection> getIntersections() {
+        List<Intersection> res = new ArrayList<>();
+        res.add(depart);
+        for (Liaison l : etapes) res.add(l.getArrivee());
+        return res;
     }
 
     public Intersection getDepart() { return depart; }

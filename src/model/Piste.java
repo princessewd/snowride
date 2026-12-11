@@ -1,3 +1,5 @@
+package model;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -9,6 +11,11 @@ public class Piste extends Liaison {
         super(id, nom, duree, longueur, ouvert, depart, arrivee);
         this.niveau = niveau;
         this.qualiteNeige = qualiteNeige;
+    }
+
+    @Override
+    public Piste copier(Intersection nouveauDepart, Intersection nouvelleArrivee) {
+        return new Piste(id, nom, duree, longueur, ouvert, nouveauDepart, nouvelleArrivee, niveau, qualiteNeige);
     }
 
     @Override
