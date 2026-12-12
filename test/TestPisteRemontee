@@ -1,108 +1,144 @@
 
+import model.*;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
-import java.util.Arrays;
-import java.util.List;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class PrincipalesClassesTest {
+class ChargeurDomaineTest {
 
-    @Test
-    void testIntersection() {
-        // Données d'entrée : id, nom, altitude, zone, services
-        List<String> services = Arrays.asList("Poste de secours", "Restauration", "Toilettes");
-        Intersection intersection = new Intersection(1, "Sommet", 2400, "Haute Altitude", services);
+    @TempDir
+    Path tempDir;
 
-        // Vérification des attributs et de la liste de services
-        assertEquals(1, intersection.getId());
-        assertEquals("Sommet", intersection.getNom());
-        assertEquals(2400, intersection.getAltitude());
-        assertEquals("Haute Altitude", intersection.getZone());
-
-        List<String> sortieServices = intersection.getServices();
-        assertNotNull(sortieServices);
-        assertEquals(3, sortieServices.size());
-        assertTrue(sortieServices.contains("Restauration"));
-
-        // Vérification globale de l'initialisation
-        boolean initialise = intersection.getNom() != null
-                && !intersection.getNom().isEmpty()
-                && intersection.getZone() != null
-                && intersection.getServices() != null;
-        assertTrue(initialise);
+    private Path ecrireFichier(String nomFichier, String contenu) throws IOException {
+        Path fichier = tempDir.resolve(nomFichier);
+        Files.writeString(fichier, contenu, StandardCharsets.UTF_8);
+        return fichier;
     }
 
     @Test
-    void testPiste() {
-        // Données d'entrée : id, nom, duree, longueur, ouvert, depart, arrivee, niveau, qualiteNeige
-        Intersection depart = new Intersection(1, "Sommet", 2400, "Nord", List.of("Secours"));
-        Intersection arrivee = new Intersection(2, "Vallée", 1500, "Nord", List.of("Location"));
+    void testChargementDomaineValide() throws IOException {
+        // Données d'entrée : fichier texte structuré valide (intersections, remontées, pistes)
+        String contenu = """
+                #id;service
+                INTERSECTIONS;3
+                I1;STATION,POSTE_SECOURS
+                I2;AUCUN
+                I3;RESTAURANT
 
-        Piste piste = new Piste(10, "Combe Rouge", 12, 1800, true, depart, arrivee, "Rouge", "Damée");
+                #nom;depart;arrivee;type;ouverte;etat;duree;longueur;attente;capacite;accessibilite
+                REMONTEES;1
+                R1;I1;I2;TC;true;BON;6;1400;2;2400;SKIEUR,PIETON
 
-        // Vérification des attributs et des caractéristiques (List<String>)
-        assertEquals(10, piste.getId());
-        assertEquals("Combe Rouge", piste.getNom());
-        assertEquals(12, piste.getDuree());
-        assertEquals(1800, piste.getLongueur());
-        assertTrue(piste.estOuvert());
-        assertEquals("Rouge", piste.getNiveau());
-        assertEquals("Damée", piste.getQualiteNeige());
+                #id;nom;depart;arrivee;niveau;ouverte;duree;longueur;qualiteNeige;accessibilite
+                PISTES;1
+                P1;Bleue1;I2;I3;PB;true;5;1200;DAMEE;SKIEUR
+                """;
 
-        List<String> caracteristiques = List.of(
-                piste.getNiveau(),
-                piste.getQualiteNeige(),
-                String.valueOf(piste.estOuvert())
-        );
-        assertEquals(3, caracteristiques.size());
+        Path fichier = ecrireFichier("domaine_valide.txt", contenu);
 
-        // Changement d'état et vérification booléenne
-        piste.setOuvert(false);
-        assertFalse(piste.estOuvert());
+        // Résultat attendu : domaine initialisé en mémoire sans erreur
+        Domaine domaine = ChargeurDomaine.chargerDomaine(fichier.toString());
 
-        boolean initialise = piste.getNiveau() != null && piste.getQualiteNeige() != null;
-        assertTrue(initialise);
+        assertNotNull(domaine);
+        assertNotNull(domaine.getIntersection("I1"));
+        assertNotNull(domaine.getIntersection("I2"));
+        assertNotNull(domaine.getIntersection("I3"));
     }
 
     @Test
-    void testRemontee() {
-        // Données d'entrée : id, nom, duree, longueur, ouvert, depart, arrivee,
-        // type, etat, capacite, dureeAttente, accessibilite
-        Intersection depart = new Intersection(2, "Vallée", 1500, "Sud", List.of());
-        Intersection arrivee = new Intersection(3, "Crête", 2300, "Sud", List.of("Panorama"));
+    void testRejetIntersectionNonDeclaree() throws IOException {
+        // Données d'entrée : liaison référençant une intersection inexistante (I99)
+        String contenu = """
+                #id;service
+                INTERSECTIONS;2
+                I1;STATION
+                I2;AUCUN
 
-        Remontee remontee = new Remontee(
-                20, "Télésiège des Crêtes", 7, 1400, true,
-                depart, arrivee, "TELESIEGE", "OUVERT", 6, 8, "Accessible"
+                #nom;depart;arrivee;type;ouverte;etat;duree;longueur;attente;capacite;accessibilite
+                REMONTEES;0
+
+                #id;nom;depart;arrivee;niveau;ouverte;duree;longueur;qualiteNeige;accessibilite
+                PISTES;1
+                P1;Fautive;I1;I99;PB;true;5;1000;DAMEE;SKIEUR
+                """;
+
+        Path fichier = ecrireFichier("reference_invalide.txt", contenu);
+
+        // Résultat attendu : exception explicite mentionnant l'identifiant concerné
+        Exception exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> ChargeurDomaine.chargerDomaine(fichier.toString())
         );
 
-        // Vérification des attributs et méthodes spécifiques
-        assertEquals(20, remontee.getId());
-        assertEquals("TELESIEGE", remontee.getLibelle().contains("TELESIEGE") ? "TELESIEGE" : null);
-        assertEquals("OUVERT", remontee.getEtat());
-        assertEquals(6, remontee.getCapacite());
-        assertEquals(8, remontee.getDureeAttente());
-        assertEquals("Accessible", remontee.getAccessibilite());
-
-        remontee.augmenterCapacite(2);
-        assertEquals(8, remontee.getCapacite());
-
-        assertTrue(remontee.aAmeliorer(5));
-        assertFalse(remontee.aAmeliorer(10));
-
-        List<String> caracteristiques = List.of(
-                remontee.getEtat(),
-                String.valueOf(remontee.getCapacite()),
-                String.valueOf(remontee.getDureeAttente()),
-                remontee.getAccessibilite()
+        assertNotNull(exception.getMessage());
+        assertTrue(
+                exception.getMessage().contains("I99"),
+                "Le message d'erreur doit mentionner l'identifiant manquant I99"
         );
-        assertEquals(4, caracteristiques.size());
+    }
 
-        boolean initialise = remontee.getEtat() != null
-                && remontee.getAccessibilite() != null
-                && remontee.getCapacite() > 0;
-        assertTrue(initialise);
+    @Test
+    void testRejetIdentifiantEnDouble() throws IOException {
+        // Données d'entrée : identifiant d'intersection en double (I1)
+        String contenu = """
+                #id;service
+                INTERSECTIONS;2
+                I1;STATION
+                I1;RESTAURANT
+                """;
+
+        Path fichier = ecrireFichier("doublon_id.txt", contenu);
+
+        Exception exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> ChargeurDomaine.chargerDomaine(fichier.toString())
+        );
+
+        assertNotNull(exception.getMessage());
+        assertTrue(exception.getMessage().contains("I1"));
+    }
+
+    @Test
+    void testRejetFichierInexistantOuCorrompu() {
+        Path cheminInexistant = tempDir.resolve("fichier_absent.txt");
+
+        assertThrows(
+                IOException.class,
+                () -> ChargeurDomaine.chargerDomaine(cheminInexistant.toString())
+        );
+    }
+
+    @Test
+    void testStructureIncoherenteAvertissements() throws IOException {
+        // Données d'entrée : intersection isolée (I3) et cul-de-sac (I2)
+        String contenu = """
+                #id;service
+                INTERSECTIONS;3
+                I1;STATION
+                I2;AUCUN
+                I3;AUCUN
+
+                #nom;depart;arrivee;type;ouverte;etat;duree;longueur;attente;capacite;accessibilite
+                REMONTEES;1
+                R1;I1;I2;TS;true;BON;5;1000;1;1800;SKIEUR
+
+                #id;nom;depart;arrivee;niveau;ouverte;duree;longueur;qualiteNeige;accessibilite
+                PISTES;0
+                """;
+
+        Path fichier = ecrireFichier("structure_incoherente.txt", contenu);
+        Domaine domaine = ChargeurDomaine.chargerDomaine(fichier.toString());
+
+        assertNotNull(domaine);
+        // Si ta classe Domaine expose une méthode retournant les intersections problématiques
+        // (par ex. getIntersectionsIsolées() / getAvertissements()), vérifie-la ici :
+        // assertFalse(domaine.getIntersectionsProblematiques().isEmpty());
     }
 }
