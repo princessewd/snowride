@@ -21,7 +21,7 @@ BESOIN:
 - Domaine : getIntersection(int), getLiaison(int), getLiaisons(), getStationBase(), sousGrapheSelonCriteres()
 - Gestionnaire : ouvrirLiaison(), fermerLiaison() lèvent IllegalArgumentException si l'id est inconnu
 - Utilisateur : constructeur (lève IllegalArgumentException si le niveau est inconnu)
-- AlgorithmesGraphes : bfs(), rechercherTrajetMulticriteres()
+- AlgorithmesGraphes : bfs(), rechercherTrajetMulticriteres(), rechercherParcoursGlisse()
  */
 
 /**
@@ -31,6 +31,7 @@ BESOIN:
 public class ControleurSaisie {
     private Scanner scanner;
     private AlgorithmesGraphes algorithmes = new AlgorithmesGraphes();
+    private String derniereErreur = "";
 
     public ControleurSaisie(Scanner scanner) {
         this.scanner = scanner;
@@ -189,7 +190,16 @@ public class ControleurSaisie {
     /** Charge un domaine depuis un fichier. Retourne null et affiche la cause si le chargement échoue. */
     public Domaine chargerDomaine(String chemin) {
         try {
-            return ChargeurDomaine.chargerDomaine(chemin);
+            Domaine domaine = ChargeurDomaine.chargerDomaine(chemin);
+            if (domaine.getIntersections().isEmpty()) {
+                afficherErreur("Le fichier « " + chemin + " » est vide : aucune intersection trouvée");
+                return null;
+            }
+            if (domaine.getStationBase() == null) {
+                afficherErreur("Le fichier « " + chemin + " » est incorrect : aucun sommet STATION");
+                return null;
+            }
+            return domaine;
         } catch (NoSuchFileException e) {
             afficherErreur("Domaine skiable inconnu : le fichier « " + chemin + " » est introuvable");
         } catch (IOException e) {
@@ -321,11 +331,11 @@ public class ControleurSaisie {
             return "Le départ et l'arrivée sont identiques";
         }
         if (!algorithmes.bfs(domaine, depart).contains(arrivee)) {
-            return "L'arrivée est inaccessible depuis le départ avec les pistes et remontées actuellement ouvertes";
+            return "Aucun itinéraire : l'arrivée est inaccessible depuis le départ avec les pistes et remontées actuellement ouvertes";
         }
         Domaine selonCriteres = domaine.sousGrapheSelonCriteres(criteres);
         if (!algorithmes.bfs(selonCriteres, depart).contains(arrivee)) {
-            return "L'arrivée est inaccessible avec vos critères : ils sont peut-être trop stricts";
+            return "Aucun itinéraire : l'arrivée est inaccessible avec vos critères, ils sont peut-être trop stricts";
         }
         return "";
     }
@@ -359,9 +369,34 @@ public class ControleurSaisie {
         return trajet;
     }
 
+    // --- Parcours de glisse ---
+    /** Cherche les parcours qui reviennent au départ. Retourne une liste vide et signale l'absence de solution. */
+    public List<Trajet> rechercherParcours(Domaine domaine, Intersection depart, Criteres criteres, int profondeurMax) {
+        List<Trajet> parcours = new ArrayList<>();
+        if (domaine == null || depart == null || domaine.getIntersection(depart.getId()) == null) {
+            afficherErreur("Le point de départ n'existe pas dans le domaine");
+            return parcours;
+        }
+        if (profondeurMax <= 0) {
+            afficherErreur("La longueur maximale d'un parcours doit être positive");
+            return parcours;
+        }
+        parcours = algorithmes.rechercherParcoursGlisse(domaine, depart, criteres, profondeurMax);
+        if (parcours.isEmpty()) {
+            afficherErreur("Aucun parcours ne respecte tous vos critères");
+        }
+        return parcours;
+    }
+
     // --- Messages ---
     public void afficherErreur(String message) {
+        derniereErreur = message;
         System.out.println("Erreur : " + message);
+    }
+
+    /** Dernier message d'erreur affiché (chaîne vide s'il n'y en a pas eu). */
+    public String getDerniereErreur() {
+        return derniereErreur;
     }
 
     public void afficher(String message) {
