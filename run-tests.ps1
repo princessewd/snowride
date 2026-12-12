@@ -20,3 +20,7 @@ java "-Dstdout.encoding=UTF-8" -cp out TestDFS
 Write-Host ""
 Write-Host "################## TESTS FORD-FULKERSON ##################"
 java "-Dstdout.encoding=UTF-8" -cp out TestFord
+
+Write-Host ""
+Write-Host "################## TESTS CAS LIMITES #####################"
+java "-Dstdout.encoding=UTF-8" -cp out TestCasLimites
