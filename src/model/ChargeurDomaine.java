@@ -76,24 +76,37 @@ public class ChargeurDomaine {
                     continue;
                 }
 
-                switch (section) {
-                    case "INTERSECTIONS":
-                        domaine.ajouterIntersection(creerIntersection(champs, numeroLigne));
-                        break;
-                    case "REMONTEES":
-                    case "PISTES":
-                        domaine.ajouterLiaison(creerLiaison(section, champs, colonnesSection, domaine,
-                                prochainIdLiaison++, numeroLigne));
-                        break;
-                    default:
-                        throw new IllegalArgumentException("Ligne " + numeroLigne
-                                + " hors section (INTERSECTIONS, REMONTEES ou PISTES) : " + l);
+                try {
+                    switch (section) {
+                        case "INTERSECTIONS":
+                            domaine.ajouterIntersection(creerIntersection(champs, numeroLigne));
+                            break;
+                        case "REMONTEES":
+                        case "PISTES":
+                            domaine.ajouterLiaison(creerLiaison(section, champs, colonnesSection, domaine,
+                                    prochainIdLiaison++, numeroLigne));
+                            break;
+                        default:
+                            throw new IllegalArgumentException("Ligne " + numeroLigne
+                                    + " hors section (INTERSECTIONS, REMONTEES ou PISTES) : " + l);
+                    }
+                } catch (IllegalArgumentException e) {
+                    throw ajouterNumeroLigne(e, numeroLigne);
                 }
                 lues++;
             }
         }
         verifierNombre(section, attendues, lues);
         return domaine;
+    }
+
+    // ajoute « Ligne N : » au message, sauf s'il indique déjà la ligne
+    private static IllegalArgumentException ajouterNumeroLigne(IllegalArgumentException e, int numeroLigne) {
+        String message = e.getMessage();
+        if (message != null && message.toLowerCase().contains("ligne")) {
+            return e;
+        }
+        return new IllegalArgumentException("Ligne " + numeroLigne + " : " + message);
     }
 
     private static Map<String, Integer> lireEntete(String entete) {
