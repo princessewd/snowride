@@ -1,0 +1,108 @@
+
+
+import org.junit.jupiter.api.Test;
+
+import java.util.Arrays;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class PrincipalesClassesTest {
+
+    @Test
+    void testIntersection() {
+        // Données d'entrée : id, nom, altitude, zone, services
+        List<String> services = Arrays.asList("Poste de secours", "Restauration", "Toilettes");
+        Intersection intersection = new Intersection(1, "Sommet", 2400, "Haute Altitude", services);
+
+        // Vérification des attributs et de la liste de services
+        assertEquals(1, intersection.getId());
+        assertEquals("Sommet", intersection.getNom());
+        assertEquals(2400, intersection.getAltitude());
+        assertEquals("Haute Altitude", intersection.getZone());
+
+        List<String> sortieServices = intersection.getServices();
+        assertNotNull(sortieServices);
+        assertEquals(3, sortieServices.size());
+        assertTrue(sortieServices.contains("Restauration"));
+
+        // Vérification globale de l'initialisation
+        boolean initialise = intersection.getNom() != null
+                && !intersection.getNom().isEmpty()
+                && intersection.getZone() != null
+                && intersection.getServices() != null;
+        assertTrue(initialise);
+    }
+
+    @Test
+    void testPiste() {
+        // Données d'entrée : id, nom, duree, longueur, ouvert, depart, arrivee, niveau, qualiteNeige
+        Intersection depart = new Intersection(1, "Sommet", 2400, "Nord", List.of("Secours"));
+        Intersection arrivee = new Intersection(2, "Vallée", 1500, "Nord", List.of("Location"));
+
+        Piste piste = new Piste(10, "Combe Rouge", 12, 1800, true, depart, arrivee, "Rouge", "Damée");
+
+        // Vérification des attributs et des caractéristiques (List<String>)
+        assertEquals(10, piste.getId());
+        assertEquals("Combe Rouge", piste.getNom());
+        assertEquals(12, piste.getDuree());
+        assertEquals(1800, piste.getLongueur());
+        assertTrue(piste.estOuvert());
+        assertEquals("Rouge", piste.getNiveau());
+        assertEquals("Damée", piste.getQualiteNeige());
+
+        List<String> caracteristiques = List.of(
+                piste.getNiveau(),
+                piste.getQualiteNeige(),
+                String.valueOf(piste.estOuvert())
+        );
+        assertEquals(3, caracteristiques.size());
+
+        // Changement d'état et vérification booléenne
+        piste.setOuvert(false);
+        assertFalse(piste.estOuvert());
+
+        boolean initialise = piste.getNiveau() != null && piste.getQualiteNeige() != null;
+        assertTrue(initialise);
+    }
+
+    @Test
+    void testRemontee() {
+        // Données d'entrée : id, nom, duree, longueur, ouvert, depart, arrivee,
+        // type, etat, capacite, dureeAttente, accessibilite
+        Intersection depart = new Intersection(2, "Vallée", 1500, "Sud", List.of());
+        Intersection arrivee = new Intersection(3, "Crête", 2300, "Sud", List.of("Panorama"));
+
+        Remontee remontee = new Remontee(
+                20, "Télésiège des Crêtes", 7, 1400, true,
+                depart, arrivee, "TELESIEGE", "OUVERT", 6, 8, "Accessible"
+        );
+
+        // Vérification des attributs et méthodes spécifiques
+        assertEquals(20, remontee.getId());
+        assertEquals("TELESIEGE", remontee.getLibelle().contains("TELESIEGE") ? "TELESIEGE" : null);
+        assertEquals("OUVERT", remontee.getEtat());
+        assertEquals(6, remontee.getCapacite());
+        assertEquals(8, remontee.getDureeAttente());
+        assertEquals("Accessible", remontee.getAccessibilite());
+
+        remontee.augmenterCapacite(2);
+        assertEquals(8, remontee.getCapacite());
+
+        assertTrue(remontee.aAmeliorer(5));
+        assertFalse(remontee.aAmeliorer(10));
+
+        List<String> caracteristiques = List.of(
+                remontee.getEtat(),
+                String.valueOf(remontee.getCapacite()),
+                String.valueOf(remontee.getDureeAttente()),
+                remontee.getAccessibilite()
+        );
+        assertEquals(4, caracteristiques.size());
+
+        boolean initialise = remontee.getEtat() != null
+                && remontee.getAccessibilite() != null
+                && remontee.getCapacite() > 0;
+        assertTrue(initialise);
+    }
+}
