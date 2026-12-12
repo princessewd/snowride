@@ -3,7 +3,7 @@
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 Set-Location $PSScriptRoot
 
-javac -encoding UTF-8 -d out (Get-ChildItem src/model/*.java).FullName (Get-ChildItem test/*.java).FullName
+javac -encoding UTF-8 -d out (Get-ChildItem src/model/*.java).FullName (Get-ChildItem src/controller/*.java).FullName (Get-ChildItem test/*.java).FullName
 if ($LASTEXITCODE -ne 0) { Write-Host "Echec de la compilation"; exit 1 }
 
 Write-Host "##################### TESTS DIJKSTRA #####################"
@@ -16,3 +16,7 @@ java "-Dstdout.encoding=UTF-8" -cp out TestBFS
 Write-Host ""
 Write-Host "####################### TESTS DFS ########################"
 java "-Dstdout.encoding=UTF-8" -cp out TestDFS
+
+Write-Host ""
+Write-Host "################## TESTS FORD-FULKERSON ##################"
+java "-Dstdout.encoding=UTF-8" -cp out TestFord
