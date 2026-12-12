@@ -148,10 +148,14 @@ public class ChargeurDomaine {
     private static Liaison creerLiaison(String section, String[] champs, Map<String, Integer> col,
                                         Domaine domaine, int id, int numLigne) {
         String nom = champ(champs, col, "nom", numLigne);
-        Intersection depart = domaine.getIntersection(idIntersection(champ(champs, col, "depart", numLigne), numLigne));
-        Intersection arrivee = domaine.getIntersection(idIntersection(champ(champs, col, "arrivee", numLigne), numLigne));
+        String codeDepart = champ(champs, col, "depart", numLigne);
+        String codeArrivee = champ(champs, col, "arrivee", numLigne);
+        Intersection depart = domaine.getIntersection(idIntersection(codeDepart, numLigne));
+        Intersection arrivee = domaine.getIntersection(idIntersection(codeArrivee, numLigne));
         if (depart == null || arrivee == null) {
-            throw new IllegalArgumentException("Intersection introuvable ligne " + numLigne);
+            String codeManquant = depart == null ? codeDepart : codeArrivee;
+            throw new IllegalArgumentException("Intersection introuvable : " + codeManquant
+                    + " (ligne " + numLigne + ")");
         }
         boolean ouvert = Boolean.parseBoolean(champ(champs, col, "ouverte", numLigne));
         int duree = entier(champs, col, "duree", numLigne);

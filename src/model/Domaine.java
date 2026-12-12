@@ -26,7 +26,7 @@ public class Domaine {
     public void ajouterIntersection(Intersection i) {
         if (i == null) throw new IllegalArgumentException("Intersection nulle");
         if (intersections.containsKey(i.getId()))
-            throw new IllegalArgumentException("Intersection déjà présente : " + i.getId());
+            throw new IllegalArgumentException("Intersection déjà présente : " + i.getNom());
         if (i.possedeService("STATION")) {
             if (stationBase != null)
                 throw new IllegalArgumentException("Plusieurs sommets STATION : " + stationBase.getNom() + " et " + i.getNom());

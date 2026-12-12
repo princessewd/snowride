@@ -24,3 +24,7 @@ java "-Dstdout.encoding=UTF-8" -cp out TestFord
 Write-Host ""
 Write-Host "################## TESTS CAS LIMITES #####################"
 java "-Dstdout.encoding=UTF-8" -cp out TestCasLimites
+
+Write-Host ""
+Write-Host "################ TESTS CHARGEMENT DOMAINE ################"
+java "-Dstdout.encoding=UTF-8" -cp out TestPisteRemontee
