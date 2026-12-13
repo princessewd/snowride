@@ -1,44 +1,26 @@
 package controller;
 
-import java.io.IOException;
-import java.nio.file.NoSuchFileException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 import model.AlgorithmesGraphes;
-import model.ChargeurDomaine;
 import model.Criteres;
 import model.Domaine;
-import model.Gestionnaire;
 import model.Intersection;
 import model.Liaison;
 import model.Trajet;
 import model.Utilisateur;
 
-/*
-BESOIN:
-- ChargeurDomaine : chargerDomaine(String) statique, lève IOException ou IllegalArgumentException
-- Domaine : getIntersection(int), getLiaison(int), getLiaisons(), getStationBase(), sousGrapheSelonCriteres()
-- Gestionnaire : ouvrirLiaison(), fermerLiaison() lèvent IllegalArgumentException si l'id est inconnu
-- Utilisateur : constructeur (lève IllegalArgumentException si le niveau est inconnu)
-- AlgorithmesGraphes : bfs(), rechercherTrajetMulticriteres(), rechercherParcoursGlisse()
- */
-
-/**
- * Contrôleur de la saisie et des erreurs : lit les réponses de l'utilisateur, les valide,
- * redemande tant qu'elles sont incorrectes et transforme les exceptions du modèle en messages clairs.
- */
 public class ControleurSaisie {
     private Scanner scanner;
     private AlgorithmesGraphes algorithmes = new AlgorithmesGraphes();
-    private String derniereErreur = "";
+    private Recherche recherche = new Recherche();
 
     public ControleurSaisie(Scanner scanner) {
         this.scanner = scanner;
     }
 
-    // --- Lecture sécurisée ---
-    /** Lit une ligne non vide. */
+    // Lecture sécurisée
     public String lireTexte(String message) {
         while (true) {
             String ligne = lireLigne(message);
@@ -49,7 +31,6 @@ public class ControleurSaisie {
         }
     }
 
-    /** Lit une ligne, éventuellement vide. */
     public String lireLigne(String message) {
         System.out.print(message + " ");
         if (!scanner.hasNextLine()) {
@@ -58,7 +39,6 @@ public class ControleurSaisie {
         return scanner.nextLine().trim();
     }
 
-    /** Lit un entier compris entre min et max (inclus). */
     public int lireEntier(String message, int min, int max) {
         while (true) {
             String texte = lireTexte(message);
@@ -74,7 +54,6 @@ public class ControleurSaisie {
         }
     }
 
-    /** Comme lireEntier, mais une saisie vide renvoie la valeur par défaut. */
     public int lireEntierOptionnel(String message, int min, int valeurParDefaut) {
         while (true) {
             String texte = lireLigne(message);
@@ -106,20 +85,20 @@ public class ControleurSaisie {
         }
     }
 
-    /** Lit le nom et le niveau maximal (PV, PB, PR ou PN) d'un usager. */
     public Utilisateur lireUtilisateur() {
-        String nom = lireTexte("Votre nom :");
+        if (lireEntier("Vous êtes : 1 = skieur, 2 = piéton", 1, 2) == 2) {
+            return new Utilisateur(Utilisateur.PIETON);
+        }
         while (true) {
             String niveau = lireTexte("Votre niveau (PV, PB, PR ou PN) :").toUpperCase();
             try {
-                return new Utilisateur(nom, niveau);
+                return new Utilisateur(niveau);
             } catch (IllegalArgumentException e) {
                 afficherErreur(e.getMessage());
             }
         }
     }
 
-    /** Lit l'identifiant d'une intersection (par exemple 5 ou I5) et redemande si elle n'existe pas dans le domaine. */
     public Intersection lireIntersection(Domaine domaine, String message) {
         while (true) {
             String texte = lireTexte(message);
@@ -136,10 +115,33 @@ public class ControleurSaisie {
         }
     }
 
-    /**
-     * Lit une liaison par son identifiant numérique ou par son nom.
-     * Si plusieurs liaisons portent le même nom, la liste des identifiants est affichée.
-     */
+    public Intersection lireIntersectionOptionnelle(Domaine domaine, String message, Intersection parDefaut) {
+        while (true) {
+            String texte = lireLigne(message);
+            if (texte.isEmpty()) {
+                return parDefaut;
+            }
+            Intersection i = trouverIntersection(domaine, texte);
+            if (i != null) {
+                return i;
+            }
+            afficherErreur("L'intersection « " + texte + " » n'existe pas dans le domaine " + domaine.getNom());
+        }
+    }
+
+    public Intersection trouverIntersection(Domaine domaine, String texte) {
+        String t = texte.trim().toUpperCase();
+        String chiffres = t.startsWith("I") ? t.substring(1).trim() : t;
+        if (!chiffres.matches("\\d+")) {
+            return null;
+        }
+        try {
+            return domaine.getIntersection(Integer.parseInt(chiffres));
+        } catch (NumberFormatException e) {
+            return null;   // nombre trop grand
+        }
+    }
+
     public Liaison lireLiaison(Domaine domaine, String message) {
         while (true) {
             String texte = lireTexte(message);
@@ -186,45 +188,27 @@ public class ControleurSaisie {
         return sb.toString();
     }
 
-    // --- Chargement d'un domaine ---
-    /** Charge un domaine depuis un fichier. Retourne null et affiche la cause si le chargement échoue. */
+    // Chargement d'un domaine
     public Domaine chargerDomaine(String chemin) {
         try {
-            Domaine domaine = ChargeurDomaine.chargerDomaine(chemin);
-            if (domaine.getIntersections().isEmpty()) {
-                afficherErreur("Le fichier « " + chemin + " » est vide : aucune intersection trouvée");
-                return null;
-            }
-            if (domaine.getStationBase() == null) {
-                afficherErreur("Le fichier « " + chemin + " » est incorrect : aucun sommet STATION");
-                return null;
-            }
-            return domaine;
-        } catch (NoSuchFileException e) {
-            afficherErreur("Domaine skiable inconnu : le fichier « " + chemin + " » est introuvable");
-        } catch (IOException e) {
-            afficherErreur("Impossible de lire le fichier « " + chemin + " » : " + e.getMessage());
+            return FichiersDomaine.charger(chemin);
         } catch (IllegalArgumentException e) {
-            afficherErreur("Le fichier « " + chemin + " » est incorrect : " + e.getMessage());
+            afficherErreur(e.getMessage());
+            return null;
         }
-        return null;
     }
 
-    // --- Définition des critères ---
-    /**
-     * Interroge l'utilisateur sur ses critères. S'il refuse, les critères par défaut sont conservés
-     * (seul son niveau s'applique). Une durée, une longueur ou un nombre de descentes vide signifie « sans limite ».
-     */
+    // Définition des critères
     public Criteres lireCriteres(Utilisateur utilisateur) {
         Criteres criteres = new Criteres(utilisateur);
         if (!lireOuiNon("Souhaitez-vous définir des critères de recherche ?")) {
             return criteres;
         }
 
-        int pratique = lireEntier("Votre pratique : 1 = skieur, 2 = piéton", 1, 2);
-        criteres.definirPratique(pratique == 1 ? Criteres.PRATIQUE_SKIEUR : Criteres.PRATIQUE_PIETON);
-
-        lireExclusionsRemontees(criteres);
+        boolean pieton = utilisateur != null && utilisateur.estPieton();
+        if (!pieton) {
+            lireExclusionsRemontees(criteres);
+        }
 
         while (true) {
             int min = lireEntierOptionnel("Durée minimale en minutes (Entrée = aucune)", 0, 0);
@@ -248,7 +232,7 @@ public class ControleurSaisie {
             }
         }
 
-        while (true) {
+        while (!pieton) {
             int min = lireEntierOptionnel("Nombre minimal de descentes (Entrée = aucun)", 0, 0);
             int max = lireEntierOptionnel("Nombre maximal de descentes (Entrée = illimité)", 0, Criteres.PAS_DE_LIMITE);
             try {
@@ -270,7 +254,7 @@ public class ControleurSaisie {
         return criteres;
     }
 
-    // lit une liste de types à exclure séparés par des espaces ou des virgules, par exemple : TSK TS
+    // Remontées à éviter
     private void lireExclusionsRemontees(Criteres criteres) {
         while (true) {
             String texte = lireLigne("Types de remontées à éviter parmi " + Criteres.TYPES_REMONTEES
@@ -295,64 +279,13 @@ public class ControleurSaisie {
         }
     }
 
-    // --- Gestionnaire : ouverture et fermeture ---
-    /** Ouvre ou ferme une liaison choisie par l'utilisateur. Retourne false si l'opération a échoué. */
-    public boolean changerEtatLiaison(Gestionnaire gestionnaire, Domaine domaine, boolean ouvrir) {
-        Liaison l = lireLiaison(domaine, ouvrir ? "Liaison à ouvrir (identifiant ou nom) :" : "Liaison à fermer (identifiant ou nom) :");
-        try {
-            if (ouvrir) {
-                gestionnaire.ouvrirLiaison(domaine, l.getId());
-            } else {
-                gestionnaire.fermerLiaison(domaine, l.getId());
-            }
-            return true;
-        } catch (IllegalArgumentException e) {
-            afficherErreur(e.getMessage());
-            return false;
-        }
-    }
-
-    // --- Recherche d'itinéraire ---
-    /**
-     * Vérifie une recherche avant de la lancer. Retourne le message d'erreur correspondant,
-     * ou une chaîne vide si la recherche peut avoir lieu.
-     */
-    public String diagnostiquerRecherche(Domaine domaine, Intersection depart, Intersection arrivee, Criteres criteres) {
-        if (domaine == null) {
-            return "Aucun domaine skiable n'est chargé";
-        }
-        if (depart == null || domaine.getIntersection(depart.getId()) == null) {
-            return "Le point de départ n'existe pas dans le domaine";
-        }
-        if (arrivee == null || domaine.getIntersection(arrivee.getId()) == null) {
-            return "Le point d'arrivée n'existe pas dans le domaine";
-        }
-        if (depart.equals(arrivee)) {
-            return "Le départ et l'arrivée sont identiques";
-        }
-        if (!algorithmes.bfs(domaine, depart).contains(arrivee)) {
-            return "Aucun itinéraire : l'arrivée est inaccessible depuis le départ avec les pistes et remontées actuellement ouvertes";
-        }
-        Domaine selonCriteres = domaine.sousGrapheSelonCriteres(criteres);
-        if (!algorithmes.bfs(selonCriteres, depart).contains(arrivee)) {
-            return "Aucun itinéraire : l'arrivée est inaccessible avec vos critères, ils sont peut-être trop stricts";
-        }
-        return "";
-    }
-
-    /** Vrai si, avec ces critères, on ne peut plus rejoindre la station depuis cette intersection. */
+    // Recherche d'itinéraire
     public boolean estPointDeBlocage(Domaine domaine, Intersection intersection, Criteres criteres) {
-        Intersection station = domaine.getStationBase();
-        if (station == null) {
-            return false;
-        }
-        Domaine selonCriteres = domaine.sousGrapheSelonCriteres(criteres);
-        return !algorithmes.bfs(selonCriteres, intersection).contains(station);
+        return recherche.estPointDeBlocage(domaine, intersection, criteres);
     }
 
-    /** Lance la recherche multicritères en gérant les cas d'erreur. Retourne null s'il n'y a pas de résultat. */
     public Trajet rechercherItineraire(Domaine domaine, Intersection depart, Intersection arrivee, Criteres criteres) {
-        String probleme = diagnostiquerRecherche(domaine, depart, arrivee, criteres);
+        String probleme = recherche.diagnostiquer(domaine, depart, arrivee, criteres);
         if (!probleme.isEmpty()) {
             afficherErreur(probleme);
             return null;
@@ -369,34 +302,9 @@ public class ControleurSaisie {
         return trajet;
     }
 
-    // --- Parcours de glisse ---
-    /** Cherche les parcours qui reviennent au départ. Retourne une liste vide et signale l'absence de solution. */
-    public List<Trajet> rechercherParcours(Domaine domaine, Intersection depart, Criteres criteres, int profondeurMax) {
-        List<Trajet> parcours = new ArrayList<>();
-        if (domaine == null || depart == null || domaine.getIntersection(depart.getId()) == null) {
-            afficherErreur("Le point de départ n'existe pas dans le domaine");
-            return parcours;
-        }
-        if (profondeurMax <= 0) {
-            afficherErreur("La longueur maximale d'un parcours doit être positive");
-            return parcours;
-        }
-        parcours = algorithmes.rechercherParcoursGlisse(domaine, depart, criteres, profondeurMax);
-        if (parcours.isEmpty()) {
-            afficherErreur("Aucun parcours ne respecte tous vos critères");
-        }
-        return parcours;
-    }
-
-    // --- Messages ---
+    // Messages
     public void afficherErreur(String message) {
-        derniereErreur = message;
         System.out.println("Erreur : " + message);
-    }
-
-    /** Dernier message d'erreur affiché (chaîne vide s'il n'y en a pas eu). */
-    public String getDerniereErreur() {
-        return derniereErreur;
     }
 
     public void afficher(String message) {

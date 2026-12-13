@@ -1,9 +1,5 @@
 package model;
 
-/**
- * Arc orienté du graphe du domaine : une piste ou une remontée mécanique.
- * Regroupe les informations communes aux deux types de liaison.
- */
 public abstract class Liaison {
     protected int id;
     protected String nom;
@@ -13,11 +9,6 @@ public abstract class Liaison {
     protected Intersection depart;
     protected Intersection arrivee;
 
-    /**
-     * @param duree durée en minutes (positive ou nulle)
-     * @param longueur longueur en mètres (positive ou nulle)
-     * @throws IllegalArgumentException si une extrémité est absente ou si une valeur est négative
-     */
     public Liaison(int id, String nom, int duree, int longueur, boolean ouvert,
                    Intersection depart, Intersection arrivee) {
         if (depart == null || arrivee == null) {
@@ -38,7 +29,7 @@ public abstract class Liaison {
         this.arrivee = arrivee;
     }
 
-    // --- État ---
+    // État
     public void setOuvert(boolean ouvert) {
         this.ouvert = ouvert;
     }
@@ -47,7 +38,7 @@ public abstract class Liaison {
         return ouvert;
     }
 
-    // --- Accesseurs ---
+    // Accesseurs
     public int getId() {
         return id;
     }
@@ -56,7 +47,6 @@ public abstract class Liaison {
         return nom;
     }
 
-    /** Durée en minutes. Pour une remontée, la sous-classe y ajoute le temps d'attente. */
     public int getDuree() {
         return duree;
     }
@@ -73,7 +63,6 @@ public abstract class Liaison {
         return arrivee;
     }
 
-    /** Copie de la liaison rattachée à d'autres intersections (utilisée pour construire les sous-graphes). */
     public abstract Liaison copier(Intersection nouveauDepart, Intersection nouvelleArrivee);
 
     @Override

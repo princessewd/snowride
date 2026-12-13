@@ -6,20 +6,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/*
-BESOIN:
-- Utilisateur : peutEmprunter(String niveauPiste)
-- Piste : getNiveau(), getQualiteNeige()
-- Remontee : getType(), getEtat(), getAccessibilite()
-- Trajet : getDureeTotale(), getLongueurTotale(), getNbDescentes()
- */
-
-/**
- * Préférences et contraintes d'une recherche. Elles définissent le sous-graphe G'' :
- * estCompatible() filtre les liaisons et respecteLimites() contrôle les bornes sur un trajet complet.
- * Une borne inférieure ou égale à 0 signifie « pas de limite » (PAS_DE_LIMITE).
- * Une liste vide ne restreint rien.
- */
 public class Criteres {
     public static final int PAS_DE_LIMITE = 0;
     public static final String PRATIQUE_AUCUNE = "";
@@ -42,12 +28,14 @@ public class Criteres {
     private int poidsDuree = 1;
     private int poidsLongueur = 0;
 
-    /** @param utilisateur sert au niveau maximal des pistes ; null : pas de contrainte de niveau */
     public Criteres(Utilisateur utilisateur) {
         this.utilisateur = utilisateur;
+        if (utilisateur != null) {
+            pratique = utilisateur.estPieton() ? PRATIQUE_PIETON : PRATIQUE_SKIEUR;
+        }
     }
 
-    // --- Filtre sur les liaisons (construction de G'') ---
+    // Filtre des liaisons
     public boolean estCompatible(Liaison l) {
         if (l == null || !l.estOuvert()) {
             return false;
@@ -88,7 +76,7 @@ public class Criteres {
         return contient(etatsRemonteesAcceptes, r.getEtat());
     }
 
-    // une liste vide accepte toutes les valeurs
+    // Liste vide = tout accepté
     private boolean contient(List<String> liste, String valeur) {
         if (liste.isEmpty()) {
             return true;
@@ -104,7 +92,7 @@ public class Criteres {
         return false;
     }
 
-    // --- Contrôle des limites sur un trajet ---
+    // Contrôle des limites sur un trajet
     public boolean respecteLimites(Trajet t) {
         if (t == null) {
             return false;
@@ -112,7 +100,6 @@ public class Criteres {
         return respecteLimites(t.getDureeTotale(), t.getLongueurTotale(), t.getNbDescentes());
     }
 
-    /** Vérifie les bornes minimales et maximales de la durée, de la longueur et du nombre de descentes. */
     public boolean respecteLimites(int duree, int longueur, int nbDescentes) {
         if (duree < dureeMin || longueur < longueurMin || nbDescentes < nbDescentesMin) {
             return false;
@@ -120,7 +107,6 @@ public class Criteres {
         return !depasseLimitesMax(duree, longueur, nbDescentes);
     }
 
-    /** Vrai si une borne maximale est dépassée ; sert à abandonner une branche de recherche. */
     public boolean depasseLimitesMax(int duree, int longueur, int nbDescentes) {
         return depasseMax(duree, dureeMax) || depasseMax(longueur, longueurMax)
                 || depasseMax(nbDescentes, nbDescentesMax);
@@ -130,12 +116,11 @@ public class Criteres {
         return max > PAS_DE_LIMITE && valeur > max;
     }
 
-    /** Coût pondéré de la recherche multicritères : poidsDuree * durée + poidsLongueur * longueur. */
     public int calculerCout(int duree, int longueur) {
         return poidsDuree * duree + poidsLongueur * longueur;
     }
 
-    // --- Définition des critères ---
+    // Définition des critères
     public void exclureTypeRemontee(String type) {
         if (type != null) {
             typesRemonteeExclus.add(type.trim().toUpperCase());
@@ -176,7 +161,6 @@ public class Criteres {
         nbDescentesMax = max;
     }
 
-    /** Choisit ce que la recherche minimise : (1, 0) la durée, (0, 1) la longueur, (1, 1) un compromis. */
     public void definirPoids(int nouveauPoidsDuree, int nouveauPoidsLongueur) {
         if (nouveauPoidsDuree < 0 || nouveauPoidsLongueur < 0) {
             throw new IllegalArgumentException("Les poids ne peuvent pas être négatifs");
@@ -188,7 +172,6 @@ public class Criteres {
         poidsLongueur = nouveauPoidsLongueur;
     }
 
-    /** À appeler après des setters isolés : vérifie que chaque minimum ne dépasse pas son maximum. */
     public void verifierCoherence() {
         verifierBornes(dureeMin, dureeMax, "durée");
         verifierBornes(longueurMin, longueurMax, "longueur");
@@ -222,7 +205,7 @@ public class Criteres {
         return texte.trim().toUpperCase();
     }
 
-    // --- Accesseurs ---
+    // Accesseurs
     public void setDureeMax(int dureeMax) { this.dureeMax = dureeMax; }
     public void setDureeMin(int dureeMin) { this.dureeMin = dureeMin; }
     public void setLongueurMax(int longueurMax) { this.longueurMax = longueurMax; }

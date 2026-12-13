@@ -27,6 +27,10 @@ public class Piste extends Liaison {
         return this.nom + " (" + this.niveau + " - " + this.qualiteNeige + ")";
     }
 
+    public boolean estDescente() {
+        return !Utilisateur.PIETON.equalsIgnoreCase(niveau);
+    }
+
     public String getNiveau() {
         return niveau;
     }

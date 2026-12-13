@@ -6,9 +6,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-/* représentation mémoire du domaine skiable (le graphe G). La classe stocke les intersections et les liaisons
-(Map + liste d'adjacence) et fournit les sous-graphes G' (temps réel) et G'' (selon les critères), ainsi qu'une copie.
- */
 
 public class Domaine {
     private String nom;
@@ -52,8 +49,6 @@ public class Domaine {
 
     public Collection<Intersection> getIntersections() { return Collections.unmodifiableCollection(intersections.values()); }
     public Collection<Liaison> getLiaisons() { return Collections.unmodifiableCollection(liaisons.values()); }
-    // unmodifiableCollection renvoie une vue en lecture seule, pour que personne ne puisse faire
-// add/remove directement et casser la cohérence de la liste d'adjacence
     public List<Liaison> getLiaisonsSortantes(Intersection i) {
         if (i == null) return Collections.emptyList();
         List<Liaison> sortantes = adjacence.get(i.getId());

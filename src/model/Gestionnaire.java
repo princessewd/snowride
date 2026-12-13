@@ -1,8 +1,5 @@
 package model;
 import java.util.List;
-/* administrateur du domaine : ouvre ou ferme des liaisons en mémoire et lance les
- études de fermeture
- */
 public class Gestionnaire {
     private String identifiant;
 

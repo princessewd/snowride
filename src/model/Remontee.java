@@ -16,7 +16,6 @@ public class Remontee extends Liaison {
         this.accessibilite = accessibilite;
     }
 
-    /** Durée réelle d'utilisation : temps de montée + temps d'attente. */
     @Override
     public int getDuree() {
         return duree + dureeAttente;
@@ -28,7 +27,6 @@ public class Remontee extends Liaison {
                 type, etat, capacite, dureeAttente, accessibilite);
     }
 
-    /** Remontée parallèle identique (même axe), avec un nouvel identifiant. */
     public Remontee dupliquer(int nouvelId) {
         return new Remontee(nouvelId, nom + " (bis)", duree, longueur, ouvert, depart, arrivee,
                 type, etat, capacite, dureeAttente, accessibilite);

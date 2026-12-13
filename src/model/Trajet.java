@@ -2,10 +2,6 @@ package model;
 
 import java.util.ArrayList;
 import java.util.List;
-/* résultat d'une recherche (itinéraire ou parcours de glisse). Elle contient le départ, l'arrivée,
-la liste ordonnée des liaisons empruntées et les totaux (durée, longueur, nombre de descentes),
-mis à jour par ajouterEtape()
-*/
 public class Trajet {
     private Intersection depart;
     private Intersection arrivee;
@@ -23,7 +19,7 @@ public class Trajet {
         etapes.add(l);
         dureeTotale += l.getDuree();
         longueurTotale += l.getLongueur();
-        if (l instanceof Piste) nbDescentes++;
+        if (l instanceof Piste && ((Piste) l).estDescente()) nbDescentes++;
         arrivee = l.getArrivee();
     }
 
@@ -32,7 +28,7 @@ public class Trajet {
         Liaison l = etapes.remove(etapes.size() - 1);
         dureeTotale -= l.getDuree();
         longueurTotale -= l.getLongueur();
-        if (l instanceof Piste) nbDescentes--;
+        if (l instanceof Piste && ((Piste) l).estDescente()) nbDescentes--;
         arrivee = etapes.isEmpty() ? depart : etapes.get(etapes.size() - 1).getArrivee();
     }
 

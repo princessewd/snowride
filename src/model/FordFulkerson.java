@@ -7,20 +7,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/*
-BESOIN:
-- Domaine : copier(), getIntersection(), getLiaisons(), getLiaisonsSortantes(), doublerRemontee()
-- Remontee : fluxMaximal() (capacité en skieurs/h, 0 si la remontée est fermée)
-- Liaison : getId(), getDepart(), getArrivee(), estOuvert()
- */
-
-/**
- * Flot maximal de skieurs entre deux intersections (algorithme de Ford-Fulkerson).
- * Une remontée a pour capacité son débit (fluxMaximal), une piste n'est pas limitée
- * et une liaison fermée a une capacité nulle.
- * Les chemins augmentants sont cherchés par un parcours en largeur avec marquage direct et indirect
- * sur le graphe résiduel. Le calcul se fait sur une copie : le domaine donné n'est jamais modifié.
- */
 public class FordFulkerson {
     public static final int CAPACITE_ILLIMITEE = 1000000000;
 
@@ -31,12 +17,7 @@ public class FordFulkerson {
     private int flotMax = 0;
     private boolean illimite = false;
 
-    // --- Calcul du flot maximal ---
-    /**
-     * Calcule le flot maximal de source vers puits.
-     * @return le flot maximal en skieurs par heure (CAPACITE_ILLIMITEE si rien ne le limite)
-     * @throws IllegalArgumentException si la source ou le puits est absent du domaine, ou s'ils sont identiques
-     */
+    // Calcul du flot maximal
     public int calculerFlotMax(Domaine domaine, Intersection source, Intersection puits) {
         if (domaine == null || source == null || puits == null
                 || domaine.getIntersection(source.getId()) == null || domaine.getIntersection(puits.getId()) == null) {
@@ -48,7 +29,7 @@ public class FordFulkerson {
 
         initialiser(domaine);
 
-        // marquage : pour chaque intersection, la liaison utilisée, son sens et la quantité qu'on peut y faire passer
+        // Marquage
         while (true) {
             Map<Integer, Liaison> liaisonMarque = new HashMap<>();
             Map<Integer, Boolean> sensDirect = new HashMap<>();
@@ -62,7 +43,7 @@ public class FordFulkerson {
                 int courant = file.poll();
                 int disponible = quantite.get(courant);
 
-                // marquage direct : arc non saturé
+                // Marquage direct
                 for (Liaison l : copie.getLiaisonsSortantes(copie.getIntersection(courant))) {
                     int suivant = l.getArrivee().getId();
                     int residuelle = capacite(l) - flots.get(l.getId());
@@ -74,7 +55,7 @@ public class FordFulkerson {
                     }
                 }
 
-                // marquage indirect : arc entrant qui porte un flot non nul
+                // Marquage indirect
                 for (Liaison l : entrantes.get(courant)) {
                     int precedent = l.getDepart().getId();
                     int flot = flots.get(l.getId());
@@ -88,7 +69,7 @@ public class FordFulkerson {
             }
 
             if (!quantite.containsKey(puits.getId())) {
-                // plus de chemin augmentant : les sommets marqués servent à trouver la coupe minimale
+                // Plus de chemin augmentant
                 for (Intersection i : copie.getIntersections()) {
                     accessibles.put(i.getId(), quantite.containsKey(i.getId()));
                 }
@@ -102,7 +83,7 @@ public class FordFulkerson {
                 return flotMax;
             }
 
-            // mise à jour du flot en remontant du puits vers la source
+            // Mise à jour du flot
             int courant = puits.getId();
             while (courant != source.getId()) {
                 Liaison l = liaisonMarque.get(courant);
@@ -135,7 +116,7 @@ public class FordFulkerson {
         }
     }
 
-    // une liaison fermée ne laisse rien passer, une piste n'est pas limitée, une remontée l'est par son débit
+    // Capacité d'une liaison
     private int capacite(Liaison l) {
         if (!l.estOuvert()) {
             return 0;
@@ -146,28 +127,24 @@ public class FordFulkerson {
         return CAPACITE_ILLIMITEE;
     }
 
-    // --- Résultats du dernier calcul ---
+    // Résultats du dernier calcul
     public int getFlotMax() {
         return flotMax;
     }
 
-    /** Vrai si rien ne limite le flot (par exemple un trajet fait uniquement de pistes). */
     public boolean estIllimite() {
         return illimite;
     }
 
-    /** Flot qui passe sur la liaison, en skieurs par heure. */
     public int getFlot(int idLiaison) {
         Integer flot = flots.get(idLiaison);
         return (flot == null) ? 0 : flot;
     }
 
-    /** Capacité de la remontée en skieurs par heure (0 si elle est fermée). */
     public int getCapacite(Remontee r) {
         return capacite(r);
     }
 
-    /** Remontées de la copie qui transportent autant que leur capacité. */
     public List<Remontee> getRemonteesSaturees() {
         List<Remontee> saturees = new ArrayList<>();
         if (copie == null) {
@@ -181,11 +158,6 @@ public class FordFulkerson {
         return saturees;
     }
 
-    /**
-     * Goulots d'étranglement : remontées de la coupe minimale, c'est-à-dire celles qui partent d'une
-     * intersection encore atteignable depuis la source et arrivent sur une intersection qui ne l'est plus.
-     * Augmenter leur capacité est la seule façon d'augmenter le flot.
-     */
     public List<Remontee> getGoulots() {
         List<Remontee> goulots = new ArrayList<>();
         if (copie == null || illimite) {
@@ -201,12 +173,7 @@ public class FordFulkerson {
         return goulots;
     }
 
-    // --- Mesure du gain d'une amélioration ---
-    /**
-     * Gain de flot obtenu en doublant une remontée. Le doublement est fait sur une copie du domaine,
-     * le domaine donné reste inchangé.
-     * @throws IllegalArgumentException si l'identifiant n'est pas celui d'une remontée
-     */
+    // Mesure du gain d'une amélioration
     public int calculerGainDoublement(Domaine domaine, int idRemontee, Intersection source, Intersection puits) {
         int avant = new FordFulkerson().calculerFlotMax(domaine, source, puits);
         Domaine amelioree = domaine.copier();

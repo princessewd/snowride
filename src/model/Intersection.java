@@ -6,15 +6,11 @@ import java.util.List;
 public class Intersection {
     private int id;
     private String nom;
-    private int altitude;
-    private String zone;
     private List<String> services;
 
-    public Intersection(int id, String nom, int altitude, String zone, List<String> services) {
+    public Intersection(int id, String nom, List<String> services) {
         this.id = id;
         this.nom = nom;
-        this.altitude = altitude;
-        this.zone = zone;
         this.services = (services != null) ? new ArrayList<>(services) : new ArrayList<>();
     }
 
@@ -42,24 +38,15 @@ public class Intersection {
         return nom;
     }
 
-    public int getAltitude() {
-        return altitude;
-    }
-
-    public String getZone() {
-        return zone;
-    }
-
     public List<String> getServices() {
         return services;
     }
 
     public Intersection copier() {
-        return new Intersection(id, nom, altitude, zone, services);
+        return new Intersection(id, nom, services);
     }
 
-    // Deux intersections sont identiques si elles ont le même identifiant (utile pour comparer
-    // une intersection du domaine complet avec sa copie dans un sous-graphe).
+    // Égalité par identifiant
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

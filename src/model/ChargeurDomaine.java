@@ -10,24 +10,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/* Charge un domaine depuis un fichier texte au format :
-
-   #id;service                                   <- ligne de commentaire = noms des colonnes
-   INTERSECTIONS;6                               <- section ; nombre de lignes attendues
-   I1;STATION,RESTAURANT
-   ...
-   #nom;depart;arrivee;type;ouverte;etat;duree;longueur;attente;capacite;accessibilite
-   REMONTEES;4
-   ...
-   #nom;depart;arrivee;niveau;ouverte;duree;longueur;qualiteNeige
-   PISTES;7
-   ...
-
- Les colonnes sont retrouvées par leur nom (ligne # qui précède la section), ce qui permet
- d'accepter des colonnes en plus ou dans un autre ordre selon les fichiers.
- Les intersections "I12" reçoivent l'identifiant 12. Les liaisons reçoivent un identifiant
- unique 1, 2, 3... dans l'ordre du fichier.
- */
 public class ChargeurDomaine {
 
     private ChargeurDomaine() { }
@@ -65,7 +47,7 @@ public class ChargeurDomaine {
 
                 String[] champs = l.split("\\s*;\\s*", -1);
 
-                // Début d'une section : "INTERSECTIONS;6", "REMONTEES;4", "PISTES;7"
+                // Début de section
                 String motCle = champs[0].toUpperCase();
                 if (motCle.equals("INTERSECTIONS") || motCle.equals("REMONTEES") || motCle.equals("PISTES")) {
                     verifierNombre(section, attendues, lues);
@@ -100,7 +82,6 @@ public class ChargeurDomaine {
         return domaine;
     }
 
-    // ajoute « Ligne N : » au message, sauf s'il indique déjà la ligne
     private static IllegalArgumentException ajouterNumeroLigne(IllegalArgumentException e, int numeroLigne) {
         String message = e.getMessage();
         if (message != null && message.toLowerCase().contains("ligne")) {
@@ -123,7 +104,6 @@ public class ChargeurDomaine {
         }
     }
 
-    /** "I12" -> 12 */
     static int idIntersection(String code, int numLigne) {
         String chiffres = code.replaceAll("\\D", "");
         if (chiffres.isEmpty())
@@ -132,17 +112,17 @@ public class ChargeurDomaine {
     }
 
     private static Intersection creerIntersection(String[] champs, int numLigne) {
-        // id ; services (séparés par des virgules, "AUCUN" s'il n'y en a pas)
+        // id ; services
         String code = champs[0];
         int id = idIntersection(code, numLigne);
 
         List<String> services = new ArrayList<>();
-        for (int k = 1; k < champs.length; k++) {           // tolère des services répartis sur plusieurs colonnes
+        for (int k = 1; k < champs.length; k++) {
             for (String s : champs[k].split("\\s*,\\s*")) {
                 if (!s.isBlank() && !s.equalsIgnoreCase("AUCUN")) services.add(s.trim());
             }
         }
-        return new Intersection(id, code, 0, "", services);
+        return new Intersection(id, code, services);
     }
 
     private static Liaison creerLiaison(String section, String[] champs, Map<String, Integer> col,
